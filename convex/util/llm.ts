@@ -139,6 +139,24 @@ export async function chatCompletion(
 ) {
   const config = getLLMConfig();
   body.model = body.model ?? config.chatModel;
+  // MiniMax-M3 (and some other reasoning models) emit <think>...</think> inside the
+  // message content by default, which would leak into AI Town's conversation bubbles.
+  // Disable it for custom providers so the chat output stays clean.
+  if (config.provider === 'custom') {
+    (body as any).thinking = { type: 'disabled' };
+    // MiniMax (and some other OpenAI-compatible providers) reject a request that
+    // contains no user message with "chat content is empty". AI Town's opening
+    // prompts (startConversationMessage, memory reflection) are a single system
+    // message, so promote the last system message to a user turn when needed.
+    if (body.messages && !body.messages.some((m) => m.role === 'user')) {
+      for (let i = body.messages.length - 1; i >= 0; i--) {
+        if (body.messages[i].role === 'system') {
+          body.messages[i].role = 'user';
+          break;
+        }
+      }
+    }
+  }
   const stopWords = body.stop ? (typeof body.stop === 'string' ? [body.stop] : body.stop) : [];
   if (config.stopWords) stopWords.push(...config.stopWords);
   console.log(body);
@@ -204,7 +222,10 @@ export async function tryPullOllama(model: string, error: string) {
 
 export async function fetchEmbeddingBatch(texts: string[]) {
   const config = getLLMConfig();
-  if (config.provider === 'ollama') {
+  // Allow embeddings to be served by a local Ollama even when chat goes to a
+  // different (custom) cloud provider that has no OpenAI-compatible embeddings
+  // endpoint — e.g. MiniMax. Set EMBEDDING_PROVIDER=ollama to opt in.
+  if (config.provider === 'ollama' || process.env.EMBEDDING_PROVIDER === 'ollama') {
     return {
       ollama: true as const,
       embeddings: await Promise.all(
@@ -686,18 +707,21 @@ export class ChatCompletionContent {
 }
 
 export async function ollamaFetchEmbedding(text: string) {
-  const config = getLLMConfig();
+  // Resolve Ollama directly from env so embeddings work even when the chat
+  // provider (getLLMConfig) points at a different cloud endpoint.
+  const ollamaHost = process.env.OLLAMA_HOST ?? 'http://127.0.0.1:11434';
+  const embeddingModel = process.env.OLLAMA_EMBEDDING_MODEL ?? 'mxbai-embed-large';
   const { result } = await retryWithBackoff(async () => {
-    const resp = await fetch(config.url + '/api/embeddings', {
+    const resp = await fetch(ollamaHost + '/api/embeddings', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model: config.embeddingModel, prompt: text }),
+      body: JSON.stringify({ model: embeddingModel, prompt: text }),
     });
     if (resp.status === 404) {
       const error = await resp.text();
-      await tryPullOllama(config.embeddingModel, error);
+      await tryPullOllama(embeddingModel, error);
       throw new Error(`Failed to fetch embeddings: ${resp.status}`);
     }
     return (await resp.json()).embedding as number[];
