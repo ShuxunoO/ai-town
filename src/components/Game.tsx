@@ -5,6 +5,7 @@ import { useElementSize } from 'usehooks-ts';
 import { Stage } from '@pixi/react';
 import { ConvexProvider, useConvex, useQuery } from 'convex/react';
 import PlayerDetails from './PlayerDetails.tsx';
+import { AvatarControls } from './PixiGame.tsx';
 import { api } from '../../convex/_generated/api';
 import { useWorldHeartbeat } from '../hooks/useWorldHeartbeat.ts';
 import { useHistoricalTime } from '../hooks/useHistoricalTime.ts';
@@ -35,6 +36,7 @@ export default function Game() {
   const { historicalTime, timeManager } = useHistoricalTime(worldState?.engine);
 
   const scrollViewRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<AvatarControls | undefined>(undefined);
 
   if (!worldId || !engineId || !game) {
     return null;
@@ -59,11 +61,20 @@ https://github.com/michalochman/react-pixi-fiber/issues/145#issuecomment-5315492
                     height={height}
                     historicalTime={historicalTime}
                     setSelectedElement={setSelectedElement}
+                    controlsRef={controlsRef}
                   />
                 </ConvexProvider>
               </Stage>
             </div>
           </div>
+          {/* Locate-me: recenter the camera on your character (U1). Use arrow keys / WASD to move (U2). */}
+          <button
+            onClick={() => controlsRef.current?.locate()}
+            title="Center on your character (use arrow keys / WASD to move)"
+            className="absolute bottom-3 right-3 z-20 cursor-pointer select-none rounded bg-brown-700/90 px-3 py-2 text-sm text-white shadow-lg ring-1 ring-black/30 hover:bg-brown-600"
+          >
+            📍 Locate
+          </button>
         </div>
         {/* Right column area */}
         <div

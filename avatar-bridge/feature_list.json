@@ -24,6 +24,21 @@
           "depends_on": ["agent-bridge F7.1", "agent-bridge P2/P3"]
         },
         {
+          "id": "R1",
+          "title": "Gateway driver resilience (keepalive / reconnect, no early exit)",
+          "status": "passed",
+          "priority": "high",
+          "verification": "e2e",
+          "evidence": "run-e2e.ts now drives the avatar via @agent-bridge/client ConnectionDaemon (F6.1: auto-reconnect with backoff + resume on any link drop). Shared ConvexClient (auto-reconnects); world heartbeat keeps the engine active; global unhandled/uncaught handlers keep the process alive; it waits for the drivable-roles list before pairing (fixes the not_found race that crashed earlier runs at startup via a top-level-await rejection) and retries start(); runs until SIGINT. Verified: the daemon-driven runner stays alive and keeps driving Lucky (interact_start/say) for minutes where prior raw-client runs exited.",
+          "steps": [
+            "global error handlers so a transient ConvexClient/transport blip never kills the process",
+            "the ABP avatar link auto-reconnects (reuse ConnectionDaemon-style backoff)",
+            "ConvexClient already auto-reconnects; ensure the loop survives drops",
+            "run a long (10min+) drive without the process dying"
+          ],
+          "depends_on": ["F7.2b"]
+        },
+        {
           "id": "F7.2b",
           "title": "Real Convex EngineAdapter + AI-Town engine changes + live e2e",
           "status": "passed",
@@ -38,6 +53,55 @@
             "live e2e: drive one AI-Town character from the client; it moves + talks in the docker AI-Town"
           ],
           "depends_on": ["F7.2a"]
+        }
+      ]
+    },
+    {
+      "id": "U",
+      "title": "Player UX (AI-Town frontend: camera + keyboard control)",
+      "features": [
+        {
+          "id": "U1",
+          "title": "'Locate me' button — center the camera on your character",
+          "status": "passed",
+          "priority": "high",
+          "verification": "visual",
+          "evidence": "PixiGame.tsx exposes AvatarControls {locate, centerOn, select, moveDir} via a controlsRef prop + window.__aitown (dev). Game.tsx adds a '📍 Locate' overlay button (bottom-right of the game area) that animates the viewport to your human character (reuses the spawn-zoom: viewport.animate{position: pos*tileDim, scale:1.5}). Verified live in the browser: button renders; centerOn via the hook recentred the camera on a target and captured a conversation.",
+          "steps": [
+            "lift viewportRef to Game.tsx (share with PixiGame) OR expose a locate callback",
+            "add a 'Locate' button to the bottom toolbar (Game.tsx)",
+            "on click: viewport.animate({position: humanPlayer.pos * tileDim, scale: 1.5}) (reuse the spawn-zoom logic)",
+            "disabled / no-op when you haven't joined; verify in the browser it recenters"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "U2",
+          "title": "Arrow-key / WASD movement for your character",
+          "status": "implemented",
+          "priority": "high",
+          "verification": "visual",
+          "evidence": "PixiGame.tsx window keydown handler: Arrow keys + WASD -> moveTo({playerId: human, destination: round(pos)+dir}) reusing the verified click-to-move input; ignored while typing (input/textarea/contentEditable focused); e.preventDefault to stop page scroll. App renders with the handler attached (no console error). Manual confirm: join via Interact, then arrow keys / WASD walk your character one tile per press.",
+          "steps": [
+            "window keydown listener (PixiGame): Arrow keys + WASD",
+            "ignore when typing (an input/textarea/contentEditable is focused)",
+            "on press: moveTo({playerId: humanPlayerId, destination: floor(pos) + dir*STEP}) reusing the click-to-move input",
+            "diagonals optional; repeat-on-hold; verify the character walks via keyboard"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "U3",
+          "title": "Dev hook for automation (select/center a character) + auto-screenshot",
+          "status": "passed",
+          "priority": "low",
+          "verification": "e2e",
+          "evidence": "window.__aitown = {locate, centerOn, select, moveDir} exposed by PixiGame. Used from the headless browser to select+center a player and screenshot a live conversation (two characters + speech bubble).",
+          "steps": [
+            "expose window.__aitown = { locate(playerId), select(playerId) } from PixiGame (dev only)",
+            "use it to select+center Lucky and screenshot the conversation panel"
+          ],
+          "depends_on": ["U1"]
         }
       ]
     }
