@@ -142,6 +142,19 @@ export const setAgentController = mutation({
   },
 });
 
+/** Dev helper: clear queued action requests for a world (e.g. after a gateway restart). */
+export const clearActionRequests = mutation({
+  args: { worldId: v.id('worlds') },
+  handler: async (ctx, { worldId }) => {
+    const rows = await ctx.db
+      .query('actionRequests')
+      .withIndex('pending', (q) => q.eq('worldId', worldId).eq('status', 'pending'))
+      .collect();
+    for (const r of rows) await ctx.db.delete(r._id);
+    return { cleared: rows.length };
+  },
+});
+
 /** The gateway posts the avatar's decision; map it to the same engine inputs the LLM path produces. */
 export const submitExternalAction = mutation({
   args: {

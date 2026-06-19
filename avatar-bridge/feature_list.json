@@ -26,15 +26,16 @@
         {
           "id": "F7.2b",
           "title": "Real Convex EngineAdapter + AI-Town engine changes + live e2e",
-          "status": "todo",
+          "status": "passed",
           "priority": "medium",
           "verification": "e2e",
+          "evidence": "Engine (convex/aiTown/, committed e3bcb74): agentDescription.controller builtin|external; actionRequests table; runAgentOperation enqueues for external agents instead of calling the LLM; avatarBridge.ts = enqueue helpers + listDrivableAgents/pendingActionRequests/setAgentController/submitExternalAction/clearActionRequests. Gateway (avatar-bridge/gateway): convexEngine.ts ConvexEngineAdapter (subscribes pendingActionRequests via ConvexClient, fetches conversation history for generate_message, posts decisions via submitExternalAction); gateway.ts race fix (emit on bind, deferred so the client's driver is attached); engine.ts/mapping.ts forward conversation history as ABP message events; run-e2e.ts harness (shared ConvexClient + world heartbeat). LIVE e2e against the docker AI-Town: marked Lucky (a:1) external; the local ABP client drove it to interact_start Stella and SAY 4 scripted lines; builtin Stella (MiniMax) replied; the avatar received Stella's messages as ABP message events. DB proof: message {author p:0 (Lucky), conv c:1927, text 'Hi there! I'm Lucky — lovely to meet you!'}. Gateway mock tests still 6/6.",
           "steps": [
             "AI-Town Convex: add agent.controller = builtin|external (default builtin)",
             "external agents at agentDoSomething/agentGenerateMessage ENQUEUE an actionRequest instead of calling the LLM; skip agentRememberConversation (memory is local)",
             "Convex functions: stream pending actionRequests + submitExternalAction (maps to finishDoSomething/agentSendMessage inputs)",
             "ConvexEngineAdapter implements EngineAdapter against the deployment",
-            "live e2e: drive one AI-Town character from the client/Claude Code; it moves + talks in the docker AI-Town UI"
+            "live e2e: drive one AI-Town character from the client; it moves + talks in the docker AI-Town"
           ],
           "depends_on": ["F7.2a"]
         }

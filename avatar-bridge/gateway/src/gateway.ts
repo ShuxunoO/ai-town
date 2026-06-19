@@ -21,6 +21,8 @@ export class Gateway {
   readonly #engine: EngineAdapter;
   /** roleId -> the requestId currently awaiting the avatar's decision. */
   readonly #pending = new Map<string, string>();
+  /** roleId -> the latest request not yet emitted-and-answered (re-emitted when the role binds). */
+  readonly #pendingByRole = new Map<string, DecisionRequest>();
 
   constructor(opts: GatewayOptions) {
     this.#engine = opts.engine;
@@ -29,6 +31,10 @@ export class Gateway {
       profile: { id: "abp.social", version: "1", document },
       roles: () => opts.engine.roles(),
       onAction: (s, a) => this.#onAction(s.roleId, a.kind, a.data),
+      // When a role binds (or resumes), flush any request that arrived before it connected.
+      // Deferred a tick so the client has finished pairing and attached its event loop before
+      // the events arrive (otherwise frames batched right after pair_result are dropped).
+      onBind: (s) => setTimeout(() => this.#tryEmit(s.roleId), 150),
     });
     opts.engine.onRequest((req) => this.#onRequest(req));
   }
@@ -43,13 +49,24 @@ export class Gateway {
 
   #onRequest(req: DecisionRequest): void {
     this.#pending.set(req.roleId, req.id);
-    for (const ev of requestToEvents(req)) this.#host.emit(req.roleId, ev);
+    this.#pendingByRole.set(req.roleId, req);
+    this.#tryEmit(req.roleId);
+  }
+
+  /** Emit the role's pending request iff a connector is currently bound to it (else wait for onBind). */
+  #tryEmit(roleId: string): void {
+    const req = this.#pendingByRole.get(roleId);
+    const bound = !!this.#host.sessionForRole(roleId);
+    if (process.env.ABP_DEBUG) console.error(`[gateway] tryEmit ${roleId}: req=${!!req} bound=${bound}`);
+    if (!req || !bound) return;
+    for (const ev of requestToEvents(req)) this.#host.emit(roleId, ev);
   }
 
   #onAction(roleId: string, kind: string, data: Record<string, unknown>): void {
     const requestId = this.#pending.get(roleId);
-    if (requestId === undefined) return; // no pending decision (e.g. a stray proactive action) — ignore for now
+    if (requestId === undefined) return; // no pending decision (e.g. a stray proactive action) — ignore
     this.#pending.delete(roleId);
-    this.#engine.submit(roleId, requestId, actionToEngine(kind, data));
+    this.#pendingByRole.delete(roleId);
+    void this.#engine.submit(roleId, requestId, actionToEngine(kind, data));
   }
 }

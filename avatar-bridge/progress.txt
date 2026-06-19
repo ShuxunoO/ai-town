@@ -6,6 +6,36 @@ protocol + client/host SDKs live in the separate, host-agnostic repo ~/Agents/ag
 contain NO AI-Town code. This repo consumes those SDKs (gateway/node_modules/@agent-bridge ->
 agent-bridge, set up by gateway/init.sh).
 
+== 2026-06-19 — F7.2b: real Convex adapter + AI-Town engine changes + LIVE e2e (PASSED) ==
+The avatar bridge now drives a REAL AI-Town character end to end.
+
+Engine (convex/aiTown/, committed e3bcb74 + clearActionRequests):
+- agentDescription.controller: builtin | external (default builtin).
+- actionRequests table; runAgentOperation enqueues for external agents instead of the LLM;
+  agentRememberConversation finishes without server-side memory.
+- avatarBridge.ts: enqueue helpers + listDrivableAgents / pendingActionRequests /
+  setAgentController / submitExternalAction (maps say/leave/invite/move/noop to the same
+  finishDoSomething / agentSendMessage inputs the LLM path produces) / clearActionRequests.
+
+Gateway (avatar-bridge/gateway):
+- convexEngine.ts ConvexEngineAdapter: subscribes pendingActionRequests via ConvexClient,
+  fetches conversation history (listMessages) for generate_message, posts via submitExternalAction.
+- gateway.ts: emit-on-bind race fix (a request that arrives before the connector binds is flushed
+  on bind, deferred ~150ms so the client's driver is attached before frames arrive).
+- engine.ts/mapping.ts: forward conversation history as ABP `message` events before the turn.
+- run-e2e.ts: live harness (shared ConvexClient + world heartbeat to keep the engine active).
+
+LIVE verification (docker AI-Town, MiniMax builtin agents, Ollama embeddings):
+- setAgentController a:1 (Lucky) external; engine enqueued do_something (no LLM); submitted move ->
+  Lucky walking; next request showed nearby Alice w/ name.
+- Full run: avatar -> interact_start Stella -> SAID 4 scripted lines; builtin Stella (p:4, MiniMax)
+  replied; avatar received Stella's lines as ABP message events.
+- DB proof: messages row {author p:0 (Lucky), conv c:1927, "Hi there! I'm Lucky — lovely to meet you!"}.
+- Gateway mock tests still 6/6. *** P7 COMPLETE: local-agent-driven avatar lives in AI-Town. ***
+
+To drive again: docker compose up -d backend dashboard; ollama serve; npx convex run testing:resume;
+node avatar-bridge/gateway/run-e2e.ts <worldId> a:1 120  (CONVEX_URL defaults to self-hosted).
+
 == 2026-06-19 — F7.2a: AI-Town ABP gateway (mock-Convex tested) ==
 Built the gateway sidecar in gateway/ — the AI-Town business logic that bridges the generic
 @agent-bridge/host SDK to AI-Town's engine. Full delegation (avatar decides say/move/interact/

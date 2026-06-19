@@ -16,10 +16,13 @@ export type Perception = {
   world?: { context?: Record<string, unknown> };
 };
 
+/** A prior utterance in the conversation, forwarded so the avatar has context. */
+export type HistoryMessage = { fromId: string; fromName?: string; text: string; seq: number };
+
 /** A point where AI-Town's engine would have called the LLM for an external agent. */
 export type DecisionRequest =
   | { id: string; roleId: string; kind: "do_something"; perception: Perception }
-  | { id: string; roleId: string; kind: "generate_message"; conversationId: string; perception: Perception };
+  | { id: string; roleId: string; kind: "generate_message"; conversationId: string; perception: Perception; history?: HistoryMessage[] };
 
 /** The avatar's decision, in AI-Town engine terms (what finishDoSomething / agentSendMessage need). */
 export type EngineAction =
@@ -35,5 +38,5 @@ export interface EngineAdapter {
   /** Register the callback the engine invokes when an external role reaches a decision point. */
   onRequest(cb: (req: DecisionRequest) => void): void;
   /** Apply the avatar's decision for a request (the real adapter calls a Convex mutation). */
-  submit(roleId: string, requestId: string, action: EngineAction): void;
+  submit(roleId: string, requestId: string, action: EngineAction): void | Promise<void>;
 }

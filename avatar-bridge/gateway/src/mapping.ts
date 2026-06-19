@@ -26,10 +26,20 @@ export function requestToEvents(req: DecisionRequest): HostEvent[] {
       ...(req.perception.world ? { world: req.perception.world } : {}),
     },
   };
-  const turn: HostEvent =
-    req.kind === "generate_message"
-      ? { kind: "turn", data: { conversation_id: req.conversationId, deadline_ms: TURN_DEADLINE_MS, allowed_actions: MESSAGE_ACTIONS } }
-      : { kind: "turn", data: { deadline_ms: TURN_DEADLINE_MS, allowed_actions: DO_SOMETHING_ACTIONS } };
+  if (req.kind === "generate_message") {
+    const history: HostEvent[] = (req.history ?? []).map((m) => ({
+      kind: "message",
+      data: {
+        from_role: { id: m.fromId, display_name: m.fromName ?? m.fromId },
+        conversation_id: req.conversationId,
+        content: m.text,
+        seq: m.seq,
+      },
+    }));
+    const turn: HostEvent = { kind: "turn", data: { conversation_id: req.conversationId, deadline_ms: TURN_DEADLINE_MS, allowed_actions: MESSAGE_ACTIONS } };
+    return [perception, ...history, turn];
+  }
+  const turn: HostEvent = { kind: "turn", data: { deadline_ms: TURN_DEADLINE_MS, allowed_actions: DO_SOMETHING_ACTIONS } };
   return [perception, turn];
 }
 
