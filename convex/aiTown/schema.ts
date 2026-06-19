@@ -76,4 +76,21 @@ export const aiTownTables = {
     .index('edge', ['worldId', 'player1', 'player2', 'ended'])
     .index('conversation', ['worldId', 'player1', 'conversationId'])
     .index('playerHistory', ['worldId', 'player1', 'ended']),
+
+  // Avatar Bridge: when an `external`-controlled agent reaches a decision point, the engine
+  // enqueues a request here instead of calling the LLM. The gateway (a Node sidecar speaking ABP)
+  // subscribes to pending rows, drives the avatar's local agent, and posts the decision back via
+  // `submitExternalAction`. See convex/aiTown/avatarBridge.ts and avatar-bridge/.
+  actionRequests: defineTable({
+    worldId: v.id('worlds'),
+    agentId: v.string(),
+    playerId: v.string(),
+    operationId: v.string(),
+    kind: v.union(v.literal('do_something'), v.literal('generate_message')),
+    status: v.union(v.literal('pending'), v.literal('done')),
+    context: v.any(),
+    createdAt: v.number(),
+  })
+    .index('pending', ['worldId', 'status'])
+    .index('operationId', ['operationId']),
 };

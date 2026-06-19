@@ -22,6 +22,11 @@ import { distance } from '../util/geometry';
 import { internal } from '../_generated/api';
 import { movePlayer } from './movement';
 import { insertInput } from './insertInput';
+import {
+  agentController,
+  enqueueExternalDoSomething,
+  enqueueExternalGenerateMessage,
+} from './avatarBridge';
 
 export class Agent {
   id: GameId<'agents'>;
@@ -287,6 +292,28 @@ export type SerializedAgent = ObjectType<typeof serializedAgent>;
 type AgentOperations = typeof internal.aiTown.agentOperations;
 
 export async function runAgentOperation(ctx: MutationCtx, operation: string, args: any) {
+  // Avatar Bridge: for `external`-controlled agents, delegate the decision to the gateway by
+  // enqueueing a request instead of scheduling the server-side LLM action. The agent's
+  // inProgressOperation + ACTION_TIMEOUT (set in tick) handle the wait / offline fallback.
+  const agentIdStr = args.agentId ?? args.agent?.id;
+  const controller = await agentController(ctx, args.worldId, agentIdStr);
+  if (controller === 'external') {
+    switch (operation) {
+      case 'agentDoSomething':
+        await enqueueExternalDoSomething(ctx, args);
+        return;
+      case 'agentGenerateMessage':
+        await enqueueExternalGenerateMessage(ctx, args);
+        return;
+      case 'agentRememberConversation':
+        // External avatars keep memory locally; finish the op without server-side embedding.
+        await insertInput(ctx, args.worldId, 'finishRememberConversation', {
+          operationId: args.operationId,
+          agentId: agentIdStr,
+        });
+        return;
+    }
+  }
   let reference;
   switch (operation) {
     case 'agentRememberConversation':
