@@ -1,0 +1,69 @@
+AVATAR BRIDGE (AI-Town host adapter) — PROGRESS LOG
+(newest first)
+
+This directory holds ALL AI-Town-specific business logic for the avatar bridge. The reusable
+protocol + client/host SDKs live in the separate, host-agnostic repo ~/Agents/agent-bridge and
+contain NO AI-Town code. This repo consumes those SDKs (gateway/node_modules/@agent-bridge ->
+agent-bridge, set up by gateway/init.sh).
+
+== 2026-06-19 — F7.2a: AI-Town ABP gateway (mock-Convex tested) ==
+Built the gateway sidecar in gateway/ — the AI-Town business logic that bridges the generic
+@agent-bridge/host SDK to AI-Town's engine. Full delegation (avatar decides say/move/interact/
+leave), verified against a MOCK engine (no AI-Town deploy needed yet) per the user's choice.
+
+Done (F7.2a PASSED):
+- gateway/src/engine.ts: EngineAdapter seam — the only surface between the gateway and AI-Town.
+  Types model AI-Town's decision points (do_something / generate_message) + inputs (invite/
+  destination/say/leave). Mock now; a real Convex-backed adapter is F7.2b.
+- gateway/src/mapping.ts: pure AI-Town<->abp.social/1 mapping (HOST-ADAPTER.md §3). do_something ->
+  perception + turn[interact_start,move,emote,noop]; generate_message -> turn[say,interact_leave];
+  actionToEngine maps say/interact_start(->invite)/interact_leave(->leave)/move/noop.
+- gateway/src/gateway.ts: Gateway embeds AbpHost(profile=bundled abp.social/1), on engine request
+  emits perception+turn to the bound avatar, on the avatar's ABP action maps + submits to the engine
+  (per-role pending-request correlation). Auth/caps/allowed_actions/resume handled by the Host SDK.
+- gateway/init.sh: links node_modules/@agent-bridge -> the protocol repo's workspace, runs the tests.
+
+Evidence (gateway/init.sh, Node 24 type-strip): 6/6 pass, 0 fail. 3 pure mapping unit tests +
+3 e2e (REAL @agent-bridge/client SDK -> gateway -> mock engine over wss): avatar interact_start on
+do_something -> engine {invite bob}; avatar say on generate_message -> engine {say c1 "hello bob"};
+avatar interact_leave -> engine {leave c2}.
+
+NEXT: F7.2b — the REAL Convex EngineAdapter + AI-Town engine changes (agent.controller=external,
+actionRequests table + functions, skip server-side memory for external agents) + live e2e against
+the docker AI-Town. Discuss/schedule separately; F7.2a proves the gateway+mapping end-to-end.
+
+== 2026-06-18 — Full review of ABP (user's layered revision) + AI-Town fit ==
+Reviewed agent-bridge in full: SPEC/abp-v1.md (470 lines, Core+World Profile layering),
+core+social schemas, validator+profile impl (39 tests passing). Cross-checked abp.social/1 against
+AI-Town's real engine (agent.ts state machine, agentOperations.ts, agentInputs.ts).
+
+VERDICT: protocol is sound and generic. abp.social/1 FITS AI-Town. **No Core changes, no required
+profile changes** (preserves generality). Clean injection seam: external agents delegate the 3
+operations' decision source to ABP; the state machine / conversation mechanics / inputs are reused
+unchanged. One soft gap (no explicit invite accept/decline action) handled by v1 auto-accept
+(avatars are human-like); optional abp.social/2 refinement logged.
+
+Wrote HOST-ADAPTER.md: full decision-point→ABP mapping table, field mapping, gap+workaround,
+cadence/timeout handling, and build order (F7.2a pure mapping unit-testable first).
+
+NEXT: await go on F7.2a (pure AI-Town↔abp.social/1 mapping functions + unit tests), which depends
+on agent-bridge Host SDK (F7.1) / a loopback client. Recommend building F7.1 + F7.2a together.
+
+== 2026-06-18 — Restructured: protocol + connector extracted ==
+Per user requirement, the connection protocol and the reusable connector are now an INDEPENDENT
+project at ~/Agents/agent-bridge (protocol = ABP, its own git repo), so the mechanism can be
+reused by any host, not coupled to AI-Town.
+
+This directory's scope is now ONLY: the AI-Town side host adapter (wire the Convex engine to the
+ABP host SDK). That work is tracked in agent-bridge/feature_list.json as F7.2 (depends on the
+ABP host SDK F7.1 + client P1–P3).
+
+- DESIGN.md here: kept as background design for the AI-Town host adapter; pointer added to
+  agent-bridge as the source of truth.
+- feature_list.json here: superseded by agent-bridge/feature_list.json (the engine-side items
+  F1.1/F1.2/F1.3/F1.4 from the old plan map to ABP F7.2 host-adapter steps).
+
+== 2026-06-18 — Design phase (original) ==
+- See agent-bridge/DESIGN.md + agent-bridge/SPEC/abp-v1.md for the finalized design & protocol.
+
+NEXT (this repo): nothing until agent-bridge P7.1 (host SDK) is ready; then implement F7.2.

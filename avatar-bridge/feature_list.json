@@ -1,0 +1,44 @@
+{
+  "project": "ai-town-avatar-bridge",
+  "description": "AI-Town-specific business logic for the avatar bridge (the ABP host adapter). The reusable protocol + client/host SDKs live in the separate host-agnostic repo ~/Agents/agent-bridge; this repo consumes them. See DESIGN.md + HOST-ADAPTER.md.",
+  "verification_priority": ["rules-based", "visual", "e2e", "llm-judge"],
+  "rules": [
+    "All AI-Town-specific code lives here; the protocol repo (agent-bridge) stays host-agnostic.",
+    "One feature per session. Commit, update progress.txt, exit.",
+    "Never mark status:passed without test output recorded.",
+    "On a broken state, git reset to last green commit; do not patch on decay."
+  ],
+  "phases": [
+    {
+      "id": "G",
+      "title": "AI-Town ABP gateway (Node sidecar)",
+      "features": [
+        {
+          "id": "F7.2a",
+          "title": "Gateway: EngineAdapter seam + abp.social/1 mapping + AbpHost wiring (mock-Convex tested)",
+          "status": "passed",
+          "priority": "high",
+          "verification": "e2e",
+          "evidence": "gateway/ consumes @agent-bridge/{host,client,validator} (via gateway/init.sh symlink to the protocol repo). engine.ts = EngineAdapter seam (do_something/generate_message requests; invite/move/say/leave actions). mapping.ts = pure AI-Town<->abp.social/1 map (full delegation: do_something turn allows interact_start/move/emote/noop; generate_message turn allows say/interact_leave). gateway.ts = AbpHost(abp.social/1) bridged to the engine with per-role pending-request correlation. Verified gateway/init.sh (Node 24): 6/6 pass, 0 fail = 3 pure mapping unit tests + 3 e2e (REAL @agent-bridge/client -> gateway -> mock engine over wss): interact_start->invite, say->say, interact_leave->leave.",
+          "steps": ["EngineAdapter interface (mock now, Convex later)", "pure ABP<->AItown mapping + unit tests", "Gateway wires AbpHost<->engine", "e2e: real client -> gateway -> mock engine"],
+          "depends_on": ["agent-bridge F7.1", "agent-bridge P2/P3"]
+        },
+        {
+          "id": "F7.2b",
+          "title": "Real Convex EngineAdapter + AI-Town engine changes + live e2e",
+          "status": "todo",
+          "priority": "medium",
+          "verification": "e2e",
+          "steps": [
+            "AI-Town Convex: add agent.controller = builtin|external (default builtin)",
+            "external agents at agentDoSomething/agentGenerateMessage ENQUEUE an actionRequest instead of calling the LLM; skip agentRememberConversation (memory is local)",
+            "Convex functions: stream pending actionRequests + submitExternalAction (maps to finishDoSomething/agentSendMessage inputs)",
+            "ConvexEngineAdapter implements EngineAdapter against the deployment",
+            "live e2e: drive one AI-Town character from the client/Claude Code; it moves + talks in the docker AI-Town UI"
+          ],
+          "depends_on": ["F7.2a"]
+        }
+      ]
+    }
+  ]
+}
