@@ -77,11 +77,11 @@
         },
         {
           "id": "U2",
-          "title": "Arrow-key / WASD movement for your character (low-latency)",
+          "title": "Arrow-key / WASD movement for your character (real-time, client-predicted)",
           "status": "passed",
           "priority": "high",
-          "verification": "visual",
-          "evidence": "Continuous hold-to-walk in PixiGame.tsx: held-key set (ignores OS key-repeat), re-targets LOOKAHEAD=6 tiles ahead every 300ms in the combined direction, stops at the current tile on release; ignored while typing. Fixed the reported huge latency by addressing its 3 causes: (1) engine stepDuration 1000->250ms (convex/aiTown/game.ts) so inputs apply ~4x sooner — verified ~4.2 steps/sec via generationNumber; (2) client render buffer MAX/SOFT_MAX/SOFT_MIN 1500/1250/250 -> 500/400/120ms (useHistoricalTime.ts) cutting ~1s of interpolation lag, safe now that steps are 250ms; (3) continuous movement instead of 1-tile-per-press + repeat-spam. Felt latency ~2s -> ~0.5s + smooth walking. Frontend reloaded clean. These also make click-to-move snappier.",
+          "verification": "e2e",
+          "evidence": "REAL-TIME via client-side prediction (the only way to beat the server round-trip). PixiGame.tsx runs a requestAnimationFrame loop that simulates the VIEWER's own position locally each frame (movementSpeed=0.75 tiles/s, with walls/bounds/player collision via a client predBlocked mirroring movement.blockedWithPositions) and Player.tsx renders the viewer from predictionRef -> the sprite moves the instant a key is pressed, with NO server wait; on release it reconciles (lerps) to the authoritative server position. The server is still kept in sync (moveTo toward the heading every 300ms) so agents/other clients see the human. Also reduced the underlying pipeline latency for everyone: engine stepDuration 1000->250ms (game.ts, ~4.2 steps/s verified) + client render buffer 1500/1250/250 -> 500/400/120ms (useHistoricalTime.ts). Verified live: joined as human, held ArrowRight -> predicted x advanced null->0.26->0.52 within ~0.6s, updating every frame independent of the server (window.__aitown.getPrediction). Keyboard movement is now instant.",
           "steps": [
             "window keydown listener (PixiGame): Arrow keys + WASD",
             "ignore when typing (an input/textarea/contentEditable is focused)",

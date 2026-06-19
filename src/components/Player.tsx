@@ -1,3 +1,4 @@
+import { MutableRefObject } from 'react';
 import { Character } from './Character.tsx';
 import { orientationDegrees } from '../../convex/util/geometry.ts';
 import { characters } from '../../data/characters.ts';
@@ -21,6 +22,7 @@ export const Player = ({
   player,
   onClick,
   historicalTime,
+  predictionRef,
 }: {
   game: ServerGame;
   isViewer: boolean;
@@ -28,6 +30,8 @@ export const Player = ({
 
   onClick: SelectElement;
   historicalTime?: number;
+  /** Client-side predicted location (tiles) for the viewer — renders instantly on keypress (U2). */
+  predictionRef?: MutableRefObject<{ x: number; y: number; dx: number; dy: number } | null>;
 }) => {
   const playerCharacter = game.playerDescriptions.get(player.id)?.character;
   if (!playerCharacter) {
@@ -50,9 +54,15 @@ export const Player = ({
     return null;
   }
 
-  if (!historicalLocation) {
+  // Client-side prediction: for the viewer, render at the locally-simulated position when active
+  // (instant response to keys), reconciling to the server position otherwise.
+  const predicted = isViewer ? predictionRef?.current ?? null : null;
+  if (!historicalLocation && !predicted) {
     return null;
   }
+  const loc = predicted
+    ? { x: predicted.x, y: predicted.y, dx: predicted.dx, dy: predicted.dy, speed: 1 }
+    : historicalLocation!;
 
   const isSpeaking = !![...game.world.conversations.values()].find(
     (c) => c.isTyping?.playerId === player.id,
@@ -63,14 +73,14 @@ export const Player = ({
       (a) => a.playerId === player.id && !!a.inProgressOperation,
     );
   const tileDim = game.worldMap.tileDim;
-  const historicalFacing = { dx: historicalLocation.dx, dy: historicalLocation.dy };
+  const facing = { dx: loc.dx, dy: loc.dy };
   return (
     <>
       <Character
-        x={historicalLocation.x * tileDim + tileDim / 2}
-        y={historicalLocation.y * tileDim + tileDim / 2}
-        orientation={orientationDegrees(historicalFacing)}
-        isMoving={historicalLocation.speed > 0}
+        x={loc.x * tileDim + tileDim / 2}
+        y={loc.y * tileDim + tileDim / 2}
+        orientation={orientationDegrees(facing)}
+        isMoving={loc.speed > 0}
         isThinking={isThinking}
         isSpeaking={isSpeaking}
         emoji={

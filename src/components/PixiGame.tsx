@@ -3,6 +3,31 @@ import { useApp } from '@pixi/react';
 import { Player, SelectElement } from './Player.tsx';
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
 import { GameId } from '../../convex/aiTown/ids.ts';
+import { movementSpeed } from '../../data/characters.ts';
+import { COLLISION_THRESHOLD } from '../../convex/constants.ts';
+
+/** Client-side walkability for movement prediction (mirrors convex/aiTown/movement.blockedWithPositions
+ * without importing server-only modules): out-of-bounds, blocked object tiles, or too close to another player. */
+function predBlocked(
+  map: { width: number; height: number; objectTiles: number[][][] },
+  others: { x: number; y: number }[],
+  x: number,
+  y: number,
+): boolean {
+  if (x < 0 || y < 0 || x >= map.width || y >= map.height) return true;
+  const fx = Math.floor(x);
+  const fy = Math.floor(y);
+  for (const layer of map.objectTiles) {
+    const t = layer[fx]?.[fy];
+    if (t !== undefined && t !== -1) return true;
+  }
+  for (const o of others) {
+    const ddx = o.x - x;
+    const ddy = o.y - y;
+    if (ddx * ddx + ddy * ddy < COLLISION_THRESHOLD * COLLISION_THRESHOLD) return true;
+  }
+  return false;
+}
 
 /** Imperative camera/movement controls exposed to the toolbar (U1) and automation (U3). */
 export type AvatarControls = {
@@ -14,6 +39,8 @@ export type AvatarControls = {
   select: (playerId: string) => void;
   /** Move your character one step (tiles): dx/dy in {-1,0,1}. */
   moveDir: (dx: number, dy: number) => void;
+  /** The viewer's current client-predicted location (or null when idle) — for debugging/automation. */
+  getPrediction: () => { x: number; y: number; dx: number; dy: number } | null;
 };
 import { PixiStaticMap } from './PixiStaticMap.tsx';
 import PixiViewport from './PixiViewport.tsx';
@@ -58,6 +85,10 @@ export const PixiGame = (props: {
   moveToRef.current = moveTo;
   const setSelectedRef = useRef(props.setSelectedElement);
   setSelectedRef.current = props.setSelectedElement;
+
+  // Client-side prediction state for the viewer's own movement (U2 real-time control).
+  const predictionRef = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const heldDirRef = useRef<[number, number]>([0, 0]);
 
   // Interaction for clicking on the world to navigate.
   const dragStart = useRef<{ screenX: number; screenY: number } | null>(null);
@@ -142,6 +173,7 @@ export const PixiGame = (props: {
         const destination = { x: Math.round(p.position.x) + dx, y: Math.round(p.position.y) + dy };
         void toastOnError(moveToRef.current({ playerId: pid, destination }));
       },
+      getPrediction: () => predictionRef.current,
     };
     if (props.controlsRef) props.controlsRef.current = controls;
     (window as any).__aitown = controls;
@@ -151,67 +183,60 @@ export const PixiGame = (props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // U2: continuous arrow-key / WASD movement. Holding a key walks the character smoothly by
-  // re-targeting a few tiles ahead (one continuous path) instead of 1 tile per press; releasing
-  // stops at the current tile. OS key-repeat is ignored and typing is not intercepted. This avoids
-  // the per-tile, per-step stutter that made keyboard control feel laggy.
+  // U2 (keys): track the held direction (ignore OS repeat / typing) and keep the SERVER roughly in
+  // sync by sending moveTo toward where we're heading — so agents and other clients see the human
+  // move. The instant visual feedback comes from client-side prediction (next effect).
   useEffect(() => {
     const keyToDir: Record<string, [number, number]> = {
       ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
       w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
     };
-    const LOOKAHEAD = 6; // tiles ahead to aim for, so the walk is continuous
+    const LOOKAHEAD = 6;
     const held = new Set<string>();
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let moving = false;
     const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
     const isTyping = () => {
       const el = document.activeElement as HTMLElement | null;
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
     };
-    const combined = (): [number, number] => {
+    const recompute = () => {
       let dx = 0, dy = 0;
       for (const k of held) {
         const d = keyToDir[k];
         if (d) { dx += d[0]; dy += d[1]; }
       }
-      return [Math.sign(dx), Math.sign(dy)];
+      heldDirRef.current = [Math.sign(dx), Math.sign(dy)];
     };
-    const update = () => {
+    const syncServer = () => {
       const pid = humanIdRef.current;
       if (!pid) return;
-      const p = gameRef.current.world.players.get(pid);
+      const p = predictionRef.current ?? gameRef.current.world.players.get(pid)?.position;
       if (!p) return;
-      const [dx, dy] = combined();
-      if (dx === 0 && dy === 0) {
-        if (moving) {
-          moving = false;
-          void toastOnError(moveToRef.current({ playerId: pid, destination: { x: Math.round(p.position.x), y: Math.round(p.position.y) } }));
-        }
-        return;
-      }
-      moving = true;
-      void toastOnError(
-        moveToRef.current({ playerId: pid, destination: { x: Math.round(p.position.x) + dx * LOOKAHEAD, y: Math.round(p.position.y) + dy * LOOKAHEAD } }),
-      );
+      const [dx, dy] = heldDirRef.current;
+      const dest =
+        dx === 0 && dy === 0
+          ? { x: Math.round(p.x), y: Math.round(p.y) }
+          : { x: Math.round(p.x) + dx * LOOKAHEAD, y: Math.round(p.y) + dy * LOOKAHEAD };
+      void toastOnError(moveToRef.current({ playerId: pid, destination: dest }));
     };
+    let timer: ReturnType<typeof setInterval> | null = null;
     const onDown = (e: KeyboardEvent) => {
       const k = norm(e.key);
       if (!keyToDir[k] || isTyping() || !humanIdRef.current) return;
       e.preventDefault();
-      if (e.repeat) return; // ignore OS auto-repeat; the interval keeps us moving
+      if (e.repeat) return;
       held.add(k);
-      if (!timer) timer = setInterval(update, 300);
-      update();
+      recompute();
+      if (!timer) timer = setInterval(syncServer, 300);
+      syncServer();
     };
     const onUp = (e: KeyboardEvent) => {
       const k = norm(e.key);
       if (!keyToDir[k]) return;
       held.delete(k);
-      update();
-      if (held.size === 0 && timer) {
-        clearInterval(timer);
-        timer = null;
+      recompute();
+      if (held.size === 0) {
+        syncServer();
+        if (timer) { clearInterval(timer); timer = null; }
       }
     };
     window.addEventListener('keydown', onDown);
@@ -221,6 +246,45 @@ export const PixiGame = (props: {
       window.removeEventListener('keyup', onUp);
       if (timer) clearInterval(timer);
     };
+  }, []);
+
+  // U2 (prediction): simulate the viewer's position locally every frame for INSTANT feedback,
+  // matching the engine's speed + walkability; reconcile to the authoritative server position when
+  // idle. The viewer's <Player> renders from predictionRef while it is set.
+  useEffect(() => {
+    let raf = 0;
+    let prev = performance.now();
+    const step = (nowTs: number) => {
+      const dt = Math.min(nowTs - prev, 50) / 1000;
+      prev = nowTs;
+      const pid = humanIdRef.current;
+      const sp = pid ? gameRef.current.world.players.get(pid)?.position : undefined;
+      const map = gameRef.current.worldMap;
+      if (pid && sp && map) {
+        const [dx, dy] = heldDirRef.current;
+        if (dx !== 0 || dy !== 0) {
+          const base = predictionRef.current ?? { x: sp.x, y: sp.y, dx, dy };
+          let s = movementSpeed * dt;
+          if (dx !== 0 && dy !== 0) s /= Math.SQRT2;
+          const others = [...gameRef.current.world.players.values()].filter((p) => p.id !== pid).map((p) => p.position);
+          let nx = base.x + dx * s;
+          let ny = base.y + dy * s;
+          if (dx !== 0 && predBlocked(map, others, nx, base.y)) nx = base.x;
+          if (dy !== 0 && predBlocked(map, others, nx, ny)) ny = base.y;
+          predictionRef.current = { x: nx, y: ny, dx, dy };
+        } else if (predictionRef.current) {
+          const pr = predictionRef.current;
+          if (Math.hypot(pr.x - sp.x, pr.y - sp.y) < 0.08) {
+            predictionRef.current = null; // reconciled — hand back to server interpolation
+          } else {
+            predictionRef.current = { x: pr.x + (sp.x - pr.x) * 0.25, y: pr.y + (sp.y - pr.y) * 0.25, dx: pr.dx, dy: pr.dy };
+          }
+        }
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
   }, []);
 
   return (
@@ -253,6 +317,7 @@ export const PixiGame = (props: {
           isViewer={p.id === humanPlayerId}
           onClick={props.setSelectedElement}
           historicalTime={props.historicalTime}
+          predictionRef={p.id === humanPlayerId ? predictionRef : undefined}
         />
       ))}
     </PixiViewport>
