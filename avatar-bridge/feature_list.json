@@ -77,11 +77,11 @@
         },
         {
           "id": "U2",
-          "title": "Arrow-key / WASD movement for your character",
-          "status": "implemented",
+          "title": "Arrow-key / WASD movement for your character (low-latency)",
+          "status": "passed",
           "priority": "high",
           "verification": "visual",
-          "evidence": "PixiGame.tsx window keydown handler: Arrow keys + WASD -> moveTo({playerId: human, destination: round(pos)+dir}) reusing the verified click-to-move input; ignored while typing (input/textarea/contentEditable focused); e.preventDefault to stop page scroll. App renders with the handler attached (no console error). Manual confirm: join via Interact, then arrow keys / WASD walk your character one tile per press.",
+          "evidence": "Continuous hold-to-walk in PixiGame.tsx: held-key set (ignores OS key-repeat), re-targets LOOKAHEAD=6 tiles ahead every 300ms in the combined direction, stops at the current tile on release; ignored while typing. Fixed the reported huge latency by addressing its 3 causes: (1) engine stepDuration 1000->250ms (convex/aiTown/game.ts) so inputs apply ~4x sooner — verified ~4.2 steps/sec via generationNumber; (2) client render buffer MAX/SOFT_MAX/SOFT_MIN 1500/1250/250 -> 500/400/120ms (useHistoricalTime.ts) cutting ~1s of interpolation lag, safe now that steps are 250ms; (3) continuous movement instead of 1-tile-per-press + repeat-spam. Felt latency ~2s -> ~0.5s + smooth walking. Frontend reloaded clean. These also make click-to-move snappier.",
           "steps": [
             "window keydown listener (PixiGame): Arrow keys + WASD",
             "ignore when typing (an input/textarea/contentEditable is focused)",

@@ -151,24 +151,76 @@ export const PixiGame = (props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // U2: arrow-key / WASD movement for your character (ignored while typing).
+  // U2: continuous arrow-key / WASD movement. Holding a key walks the character smoothly by
+  // re-targeting a few tiles ahead (one continuous path) instead of 1 tile per press; releasing
+  // stops at the current tile. OS key-repeat is ignored and typing is not intercepted. This avoids
+  // the per-tile, per-step stutter that made keyboard control feel laggy.
   useEffect(() => {
-    const dirs: Record<string, [number, number]> = {
+    const keyToDir: Record<string, [number, number]> = {
       ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
       w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
     };
+    const LOOKAHEAD = 6; // tiles ahead to aim for, so the walk is continuous
+    const held = new Set<string>();
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let moving = false;
+    const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
     const isTyping = () => {
       const el = document.activeElement as HTMLElement | null;
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
     };
-    const onKey = (e: KeyboardEvent) => {
-      const d = dirs[e.key] ?? dirs[e.key.toLowerCase()];
-      if (!d || isTyping() || !humanIdRef.current) return;
-      e.preventDefault();
-      (window as any).__aitown?.moveDir(d[0], d[1]);
+    const combined = (): [number, number] => {
+      let dx = 0, dy = 0;
+      for (const k of held) {
+        const d = keyToDir[k];
+        if (d) { dx += d[0]; dy += d[1]; }
+      }
+      return [Math.sign(dx), Math.sign(dy)];
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const update = () => {
+      const pid = humanIdRef.current;
+      if (!pid) return;
+      const p = gameRef.current.world.players.get(pid);
+      if (!p) return;
+      const [dx, dy] = combined();
+      if (dx === 0 && dy === 0) {
+        if (moving) {
+          moving = false;
+          void toastOnError(moveToRef.current({ playerId: pid, destination: { x: Math.round(p.position.x), y: Math.round(p.position.y) } }));
+        }
+        return;
+      }
+      moving = true;
+      void toastOnError(
+        moveToRef.current({ playerId: pid, destination: { x: Math.round(p.position.x) + dx * LOOKAHEAD, y: Math.round(p.position.y) + dy * LOOKAHEAD } }),
+      );
+    };
+    const onDown = (e: KeyboardEvent) => {
+      const k = norm(e.key);
+      if (!keyToDir[k] || isTyping() || !humanIdRef.current) return;
+      e.preventDefault();
+      if (e.repeat) return; // ignore OS auto-repeat; the interval keeps us moving
+      held.add(k);
+      if (!timer) timer = setInterval(update, 300);
+      update();
+    };
+    const onUp = (e: KeyboardEvent) => {
+      const k = norm(e.key);
+      if (!keyToDir[k]) return;
+      held.delete(k);
+      update();
+      if (held.size === 0 && timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      if (timer) clearInterval(timer);
+    };
   }, []);
 
   return (

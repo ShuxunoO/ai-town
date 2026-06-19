@@ -138,6 +138,9 @@ export class HistoricalTimeManager {
   }
 }
 
-const MAX_SERVER_BUFFER_AGE = 1500;
-const SOFT_MAX_SERVER_BUFFER_AGE = 1250;
-const SOFT_MIN_SERVER_BUFFER_AGE = 250;
+// Render closer to real time for responsive control. Safe because the engine now commits a step
+// every 250ms (game.ts stepDuration), so a ~400-500ms buffer still holds ~2 intervals to
+// interpolate smoothly. (Was 1500/1250/250, which added ~1.5s of perceived latency.)
+const MAX_SERVER_BUFFER_AGE = 500;
+const SOFT_MAX_SERVER_BUFFER_AGE = 400;
+const SOFT_MIN_SERVER_BUFFER_AGE = 120;

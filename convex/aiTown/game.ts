@@ -45,7 +45,10 @@ type GameStateDiff = Infer<typeof gameStateDiff>;
 
 export class Game extends AbstractGame {
   tickDuration = 16;
-  stepDuration = 1000;
+  // Commit a step every 250ms (was 1000ms) so player/agent inputs apply ~4x sooner. This makes
+  // keyboard control feel responsive; it also lets the client render buffer be much smaller
+  // (see useHistoricalTime). Costs ~4x more engine steps — fine for a single self-hosted world.
+  stepDuration = 250;
   maxTicksPerStep = 600;
   maxInputsPerStep = 32;
 
