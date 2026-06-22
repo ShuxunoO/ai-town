@@ -142,6 +142,22 @@
             "LIVE: real Claude (Lucky) <-> builtin gemma3 agent (Pete) in conversation c:242 (DB proof)"
           ],
           "depends_on": ["M0", "agent-bridge F10.2"]
+        },
+        {
+          "id": "M2",
+          "title": "Concurrent multi-avatar — N agents driven at once, isolated, coexisting in one world",
+          "status": "passed",
+          "priority": "high",
+          "verification": "e2e",
+          "evidence": "CORRECTNESS (rules-based, test/concurrency.test.ts, 2 tests): N independent ABP clients drive N roles through ONE gateway with full isolation — each client only ever receives ITS role's events (transport-level), each decision is attributed back to the correct role, exactly N submits (no drops/dups/cross-talk); plus interleaved bursts to 3 roles stay correctly attributed (9/9). Gateway suite 12/12. The host (#byRole routing + per-session seq/buffer) and ConvexEngineAdapter (world-level: subscribes pendingActionRequests for ALL agents, routes by agentId) already support this; M2 proves it. LIVE: marked a:1 (Lucky) + a:3 (Bob) external, ran ONE run-host.ts --convex serving both, drove them with TWO concurrent real headless Claudes (drive-avatar.sh --name). DB PROOF: p:0 (Lucky) in conversation c:866 @16:37:47 and p:2 (Bob) in c:867 @16:37:45 — two real Claude-driven avatars conversing concurrently in the same live world, seconds apart, in separate conversations.",
+          "steps": [
+            "test/concurrency.test.ts: N clients <-> N roles, assert isolation + correct attribution + no drops",
+            "interleaved-burst attribution across 3 roles",
+            "live: mark a:1 + a:3 external; one gateway serves both",
+            "drive both with concurrent real Claudes (agent-bridge drive-avatar.sh --name)",
+            "DB proof: messages from p:0 and p:2 in distinct conversations, concurrent"
+          ],
+          "depends_on": ["M1", "agent-bridge F8.1"]
         }
       ]
     }

@@ -7,6 +7,23 @@ contain NO AI-Town code. This repo consumes those SDKs via pinned file: deps
 (gateway/node_modules/@agent-bridge/{host,client,validator} -> agent-bridge/packages/*, installed by
 gateway/init.sh) and pins them with a cross-repo contract (abp-contract.json + check-contract.ts).
 
+== 2026-06-23 — M2: concurrent multi-avatar — many agents in one world at once (PASSED) ==
+CORRECTNESS (rules-based): test/concurrency.test.ts proves the host + gateway isolate N clients
+driving N roles at once — each client only ever sees ITS role's events, every decision is attributed
+to the right role, exactly N submits (no drops/dups/cross-talk); plus interleaved bursts to 3 roles
+stay attributed (9/9). Gateway suite now 12/12. (The host's #byRole routing + ConvexEngineAdapter's
+world-level subscription already support this; M2 proves it deterministically.)
+
+LIVE: marked a:1 (Lucky) + a:3 (Bob) controller=external; ran ONE `run-host.ts --convex` serving
+BOTH roles; drove them with TWO concurrent real headless Claudes:
+  drive-avatar.sh --name Lucky ws://127.0.0.1:19112 a:1 &
+  drive-avatar.sh --name Bob   ws://127.0.0.1:19112 a:3 &
+DB PROOF (messages): p:0 (Lucky) in conversation c:866 @16:37:47 ("Hi there! I'm Lucky...") and
+p:2 (Bob) in c:867 @16:37:45 ("Hello there! I'm Bob...") — two real Claude-driven avatars conversing
+concurrently in the same live world, seconds apart, in separate conversations, with builtin
+townsfolk. Both handled manipulative/odd in-world content as untrusted (L2). feature_list: M2 passed.
+Driver came from agent-bridge F8.1 (agent-agnostic launcher). Next (M3): one-command stack launcher.
+
 == 2026-06-22 — M1: real autonomous Claude drives an AI-Town avatar over MCP (PASSED; live-Convex tail pending) ==
 Headline: a REAL, autonomous Claude — not the scripted run-e2e brain, not a human clicking tools —
 drove an AI-Town avatar through the real gateway, generating its own dialogue.
