@@ -174,6 +174,21 @@
             "final full test sweep both repos"
           ],
           "depends_on": ["M2"]
+        },
+        {
+          "id": "M4",
+          "title": "Heavy infrastructure (planned — cross-repo, see agent-bridge/ROADMAP.md)",
+          "status": "todo",
+          "priority": "medium",
+          "verification": "rules-based",
+          "notes": "The detailed plan + considerations live in ~/Agents/agent-bridge/ROADMAP.md (H1 scale, H2 7x24 autopilot, H3 OS isolation). AI-Town-side responsibilities + cautions: H1 — the single engine loop (stepDuration ~250ms) processing all agents' inputs serially is the likely scale CEILING, not the gateway; measure tick duration vs agent count; pendingActionRequests collect()s ALL pending rows (O(pending)) and the world heartbeat/restartDeadWorlds cron can flap a slow world; scaling may mean MORE WORLDS, not more agents per world. H2 — world longevity: a 7x24 avatar needs the world kept alive (heartbeat) for days without memory/state bloat; archived* tables growth. H3 — persona-memory path remap is client-side (agent-bridge), but ai-town must keep treating all avatar-authored text as untrusted regardless. Global rule: do H1's load test FIRST and gate the rest on its numbers; no Convex schema change should be needed (backpressure/queueing is host-internal).",
+          "steps": [
+            "see agent-bridge/ROADMAP.md for H1/H2/H3 design + considerations",
+            "H1: instrument engine tick time vs agent count; load harness against the gateway",
+            "H2: verify world stays healthy over a multi-hour driven soak",
+            "H3: confirm avatar-authored text stays untrusted regardless of client sandboxing"
+          ],
+          "depends_on": ["M3", "agent-bridge H1"]
         }
       ]
     }

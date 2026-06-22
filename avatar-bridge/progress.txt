@@ -7,6 +7,16 @@ contain NO AI-Town code. This repo consumes those SDKs via pinned file: deps
 (gateway/node_modules/@agent-bridge/{host,client,validator} -> agent-bridge/packages/*, installed by
 gateway/init.sh) and pins them with a cross-repo contract (abp-contract.json + check-contract.ts).
 
+== 2026-06-23 — M4 (planned): heavy infrastructure written into the dev plan ==
+The three deferred heavy items are now a design-of-record: ~/Agents/agent-bridge/ROADMAP.md
+(H1 scale, H2 7x24 autopilot, H3 OS isolation) — each with goal/approach/verification/deps + a
+detailed 注意事项 checklist; tracked as agent-bridge phase P11 (H1/H2/H3 todo) and here as M4 (todo).
+AI-Town-side cautions captured in the M4 feature_list `notes`: the single engine loop is the likely
+scale ceiling (measure tick time vs agent count; scaling may mean more WORLDS not more agents/world);
+pendingActionRequests is O(pending); world longevity + archived* growth for 7x24; avatar text stays
+untrusted regardless of client sandboxing. Global rule: H1 load test FIRST, gate H2/H3 on its numbers;
+no Convex schema change expected (backpressure is host-internal). Planning only — no code changed.
+
 == 2026-06-23 — M3: one-command live stack launcher + runbook polish (PASSED) ==
 stack-up.sh turns the whole multi-step live bring-up into one idempotent command: colima ->
 convex-backend container (persisted volume, host.docker.internal) -> regenerate admin key into
