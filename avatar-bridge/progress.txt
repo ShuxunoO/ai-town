@@ -3,8 +3,34 @@ AVATAR BRIDGE (AI-Town host adapter) — PROGRESS LOG
 
 This directory holds ALL AI-Town-specific business logic for the avatar bridge. The reusable
 protocol + client/host SDKs live in the separate, host-agnostic repo ~/Agents/agent-bridge and
-contain NO AI-Town code. This repo consumes those SDKs (gateway/node_modules/@agent-bridge ->
-agent-bridge, set up by gateway/init.sh).
+contain NO AI-Town code. This repo consumes those SDKs via pinned file: deps
+(gateway/node_modules/@agent-bridge/{host,client,validator} -> agent-bridge/packages/*, installed by
+gateway/init.sh) and pins them with a cross-repo contract (abp-contract.json + check-contract.ts).
+
+== 2026-06-22 — M0: cross-repo integration hardening (file: deps + contract gate) (PASSED) ==
+Goal: make agent-bridge + ai-town combine with NO silent drift. Previously the only thing linking
+them was a bare symlink (node_modules/@agent-bridge -> agent-bridge/node_modules/@agent-bridge) with
+every package at 0.0.0 — an interface/profile/version change in agent-bridge would only blow up at
+runtime, with nothing gating it.
+
+agent-bridge half (committed there as F10.1): packages versioned 0.1.0 + internal deps pinned;
+ABP_CORE_VERSION extracted to an exported constant in @agent-bridge/validator (host + client use it).
+
+ai-town half (this repo):
+- gateway/package.json now declares pinned per-package file: deps:
+  @agent-bridge/{host,client,validator}: file:../../../agent-bridge/packages/* (^0.1.0).
+  Verified npm SYMLINKS file: dirs (not copies), so @agent-bridge/validator still resolves the
+  SPEC/schemas/profiles/social/1.json document via realpath — the make-or-break check passed.
+- abp-contract.json pins abp_core=1.0.0, abp.social/1 hash=sha256-IowU09-rdGgzwQutOXg1G9b3gLU3169IVSLyF8qwKMs,
+  and package ranges ^0.1.0.
+- gateway/check-contract.ts validates the LIVE install against the pin using the real
+  @agent-bridge/validator profileHash + ABP_CORE_VERSION; reads installed versions from node_modules.
+- gateway/init.sh: removed the legacy symlink step; now npm install (file: deps) -> contract check ->
+  npm test. End-to-end exit 0.
+- gateway/test/contract.test.ts runs the gate in `npm test` and PROVES it fails loudly: tampered
+  profile hash, abp_core, and package version are each caught.
+Result: gateway suite 10/10 (4 contract + 3 pure mapping + 3 real-client->gateway->mock-engine e2e).
+No protocol change. feature_list: M0 passed. Next (M1): real Claude Code driving an avatar over MCP.
 
 == 2026-06-19 — F7.2b: real Convex adapter + AI-Town engine changes + LIVE e2e (PASSED) ==
 The avatar bridge now drives a REAL AI-Town character end to end.

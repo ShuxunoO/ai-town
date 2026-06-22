@@ -5,6 +5,13 @@
   "private": true,
   "description": "AI-Town ABP gateway sidecar (F7.2): bridges the generic @agent-bridge/host SDK to AI-Town's engine via the EngineAdapter seam. Mock-Convex tested; the real Convex adapter + AI-Town engine changes are F7.2b.",
   "scripts": {
-    "test": "node --test --test-force-exit test/*.test.ts"
-  }
+    "test": "node --test --test-force-exit test/*.test.ts",
+    "check:contract": "node check-contract.ts"
+  },
+  "dependencies": {
+    "@agent-bridge/host": "file:../../../agent-bridge/packages/host",
+    "@agent-bridge/client": "file:../../../agent-bridge/packages/client",
+    "@agent-bridge/validator": "file:../../../agent-bridge/packages/validator"
+  },
+  "//abp": "Pinned @agent-bridge packages: ^0.1.0 (see ../abp-contract.json). file: deps resolve to the sibling agent-bridge checkout; the contract test (../abp-contract.json + check-contract.ts) fails loudly if versions / abp_core / the abp.social profile hash drift."
 }

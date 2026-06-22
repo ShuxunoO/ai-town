@@ -104,6 +104,28 @@
           "depends_on": ["U1"]
         }
       ]
+    },
+    {
+      "id": "M",
+      "title": "Cross-repo integration hardening (M0): make agent-bridge + ai-town combine without silent drift",
+      "features": [
+        {
+          "id": "M0",
+          "title": "Pinned file: deps + cross-repo contract gate (versions + abp_core + abp.social profile hash)",
+          "status": "passed",
+          "priority": "high",
+          "verification": "rules-based",
+          "evidence": "Replaced the bare monolithic symlink (node_modules/@agent-bridge -> agent-bridge/node_modules/@agent-bridge) with pinned per-package file: deps in gateway/package.json (@agent-bridge/{host,client,validator}: file:../../../agent-bridge/packages/* , pinned ^0.1.0). Verified npm symlinks file: dirs (NOT copies), so @agent-bridge/validator still resolves the SPEC/schemas profile via realpath. Added the contract pin avatar-bridge/abp-contract.json (abp_core 1.0.0; abp.social/1 hash sha256-IowU09-rdGgzwQutOXg1G9b3gLU3169IVSLyF8qwKMs; package ranges ^0.1.0) + gateway/check-contract.ts (uses the REAL @agent-bridge/validator profileHash + ABP_CORE_VERSION; reads installed versions). gateway/init.sh now does npm install + the contract check; gateway/test/contract.test.ts runs it in npm test AND proves drift fails loudly (tampered hash / abp_core / version all caught). Full gateway suite green: 10/10 (4 contract + 3 pure mapping + 3 real-client->gateway->mock-engine e2e). init.sh end-to-end exit 0.",
+          "steps": [
+            "version agent-bridge packages 0.1.0 + pin internal deps; export ABP_CORE_VERSION",
+            "switch gateway to pinned file: deps; confirm npm symlinks (SPEC profile still resolves)",
+            "pin abp-contract.json (versions + abp_core + abp.social profile hash)",
+            "check-contract.ts asserts live install vs pin; wire into init.sh + npm test",
+            "prove the gate fires on hash/abp_core/version drift"
+          ],
+          "depends_on": ["F7.2b", "agent-bridge F10.1"]
+        }
+      ]
     }
   ]
 }

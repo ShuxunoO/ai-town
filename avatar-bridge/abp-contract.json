@@ -1,0 +1,17 @@
+{
+  "//": "Cross-repo contract pin (M0). The ai-town avatar-bridge consumes the sibling agent-bridge protocol repo via pinned file: deps. check-contract.ts (run in gateway npm test + init.sh) asserts the live agent-bridge install still matches every value below, and FAILS LOUDLY on drift so a protocol/profile/version change in agent-bridge can never silently break this host adapter.",
+  "agent_bridge_repo": "~/Agents/agent-bridge",
+  "abp_core": "1.0.0",
+  "profile": {
+    "id": "abp.social",
+    "version": "1",
+    "relPath": "social/1.json",
+    "hash": "sha256-IowU09-rdGgzwQutOXg1G9b3gLU3169IVSLyF8qwKMs",
+    "//hash": "sha256-base64url of the canonicalized SPEC/schemas/profiles/social/1.json, computed by @agent-bridge/validator profileHash(). The gateway's AI-Town<->abp.social/1 mapping (gateway/src/mapping.ts) is written against exactly this document; if the profile changes, bump abp.social to /2 in agent-bridge AND update this pin + the mapping."
+  },
+  "packages": {
+    "@agent-bridge/host": "^0.1.0",
+    "@agent-bridge/client": "^0.1.0",
+    "@agent-bridge/validator": "^0.1.0"
+  }
+}
