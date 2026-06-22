@@ -7,6 +7,16 @@ contain NO AI-Town code. This repo consumes those SDKs via pinned file: deps
 (gateway/node_modules/@agent-bridge/{host,client,validator} -> agent-bridge/packages/*, installed by
 gateway/init.sh) and pins them with a cross-repo contract (abp-contract.json + check-contract.ts).
 
+== 2026-06-23 — M3: one-command live stack launcher + runbook polish (PASSED) ==
+stack-up.sh turns the whole multi-step live bring-up into one idempotent command: colima ->
+convex-backend container (persisted volume, host.docker.internal) -> regenerate admin key into
+.env.local -> ollama serve + verify chat/embed models -> deploy AI-Town + seed a world (only if
+none) -> point the deployment at host Ollama -> print worldId + the exact mark-external / run-host /
+drive-avatar commands. `--down` tears it down (world persists in the volume). Verified idempotent:
+re-running against the already-up stack hit every "already running" branch, re-pushed code, printed
+world m579...; bash -n clean on all scripts. RUNBOOK.md gained a "Fastest: one command" section.
+Final sweep green: agent-bridge 161 (95+5+22+39), gateway 12. feature_list: M3 passed.
+
 == 2026-06-23 — M2: concurrent multi-avatar — many agents in one world at once (PASSED) ==
 CORRECTNESS (rules-based): test/concurrency.test.ts proves the host + gateway isolate N clients
 driving N roles at once — each client only ever sees ITS role's events, every decision is attributed

@@ -158,6 +158,22 @@
             "DB proof: messages from p:0 and p:2 in distinct conversations, concurrent"
           ],
           "depends_on": ["M1", "agent-bridge F8.1"]
+        },
+        {
+          "id": "M3",
+          "title": "One-command live stack launcher + runbook polish",
+          "status": "passed",
+          "priority": "medium",
+          "verification": "e2e",
+          "evidence": "stack-up.sh: idempotent live bring-up of the whole stack (colima -> convex-backend container with persisted volume + host.docker.internal -> regenerate admin key into .env.local -> ollama serve + verify chat/embed models -> deploy AI-Town + seed a world only if none -> point the deployment at host Ollama), then prints the worldId and the exact mark-external / run-host / drive-avatar commands. `--down` tears it down (world persists in the volume). Verified idempotent: re-run against the already-up stack hit every 'already running' branch, re-pushed code, and printed world m579...; bash -n clean. RUNBOOK.md gained a 'Fastest: one command' section; the manual steps remain as the breakdown. Final test sweep green: agent-bridge 161, gateway 12.",
+          "steps": [
+            "stack-up.sh: idempotent colima/backend/ollama/deploy/env bring-up",
+            "--down teardown; admin key auto-written to .env.local",
+            "verify idempotent re-run + bash -n",
+            "RUNBOOK.md one-command section",
+            "final full test sweep both repos"
+          ],
+          "depends_on": ["M2"]
         }
       ]
     }

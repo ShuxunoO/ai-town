@@ -6,6 +6,22 @@ Two paths: **offline** (no Convex, fastest) and **live** (real AI-Town world, ta
 Prereqs once: `(cd ~/Agents/agent-bridge && npm install)`, then `gateway/init.sh` (pinned file: deps +
 contract gate + tests). The `claude` CLI must be on PATH.
 
+## Fastest: one command (live)
+
+`stack-up.sh` is the idempotent live bring-up of the whole stack (colima + Convex backend + admin key
+into `.env.local` + Ollama + deploy + seed a world), and prints the exact mark-external / gateway /
+drive commands for the world it brought up. Tear down with `--down`.
+
+```bash
+avatar-bridge/stack-up.sh            # up; prints worldId + how to drive
+avatar-bridge/stack-up.sh --down     # stop (world persists in the volume)
+```
+
+For driving N avatars at once, mark several agents external and run one `run-host.ts --convex` (it
+serves all external roles); launch one `drive-avatar.sh --name <NAME> ... a:<n>` per avatar.
+
+The sections below are the manual breakdown of what `stack-up.sh` automates.
+
 ## Offline (mock world — no Convex/Docker)
 
 ```bash
