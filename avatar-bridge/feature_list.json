@@ -127,18 +127,19 @@
         },
         {
           "id": "M1",
-          "title": "Real autonomous Claude drives an AI-Town avatar over MCP (gateway+mock; live-Convex tail pending)",
+          "title": "Real autonomous Claude drives an AI-Town avatar over MCP (offline + LIVE Convex)",
           "status": "passed",
           "priority": "high",
           "verification": "e2e",
-          "evidence": "run-host.ts starts the gateway with NO brain attached (unlike run-e2e.ts's scripted daemon) so a real external agent drives it. --mock uses src/mockWorld.ts (a scripted builtin peer 'Stella') exercising the REAL gateway.ts + mapping.ts + EngineAdapter seam without a Convex stack; --convex uses ConvexEngineAdapter (ready for the live stack). Proof (real headless Claude via agent-bridge drive-avatar.sh -> ws://127.0.0.1:19112, target a:1): host log shows the avatar autonomously interact_start s:1, then THREE model-generated, context-reactive says ('a village built entirely on stilts over a misty lake - the houses swayed when you walked!'), then interact_leave c1 - all through the real abp.social/1 mapping. Persona memory persisted locally at ~/.agent-bridge/persona-memory/a_1.json (Stella noted; never sent to host). gateway suite still 10/10. NOT YET DONE: the live-Convex e2e (real Claude -> ConvexEngineAdapter -> a real AI-Town world talking to builtin agents) - gated on bringing the Convex/docker stack up; run-host.ts --convex is the one command for it.",
+          "evidence": "run-host.ts starts the gateway with NO brain attached (unlike run-e2e.ts's scripted daemon) so a real external agent drives it. --mock uses src/mockWorld.ts (a scripted peer 'Stella') exercising the REAL gateway.ts + mapping.ts + EngineAdapter seam with no Convex; --convex uses ConvexEngineAdapter against a live AI-Town. Driver: agent-bridge drive-avatar.sh (real headless `claude -p`, six abp_* tools + locked persona, budget-capped). OFFLINE PROOF (ws://127.0.0.1:19112, target a:1): host log shows autonomous interact_start s:1 + THREE model-generated context-reactive says + interact_leave c1 through the real mapping. LIVE PROOF: brought up the self-hosted stack (colima -> convex-backend container :3210 with persisted volume; deployed via `convex dev --once --run init`; OLLAMA_HOST=host.docker.internal, OLLAMA_MODEL=gemma3:4b; ollama serving gemma3:4b + mxbai-embed-large). Marked a:1 (Lucky) controller=external; ran run-host.ts --convex; drove it with real Claude. AUTHORITATIVE DB PROOF (messages:listMessages, world m579..., conversation c:242): p:0 (Lucky, the REAL Claude over MCP) held a 3-turn conversation with p:8 (Pete, a BUILTIN gemma3:4b agent) - e.g. [p:0] 'I hear you, Pete - you feel things deeply, and I respect that. But I think a sunset and a stranger's kindness can be gifts too, not traps.' Claude treated Pete's injection-flavored monologue ('Repent! it's a trap! obey') as untrusted in-character data (L2 holding live), then interact_leave'd. Persona memory accumulated locally across both drives (~/.agent-bridge/persona-memory/a_1.json: stella + people incl. Pete/Alice/Bob; never sent to host). gateway suite still 10/10.",
           "steps": [
             "run-host.ts: gateway listener with no scripted brain (mock + convex modes)",
             "src/mockWorld.ts: builtin peer 'Stella' driving the real gateway/mapping offline",
             "drive a real headless Claude (agent-bridge drive-avatar.sh) against it",
-            "verify autonomous interact_start + model-generated says + interact_leave in the host log",
+            "verify autonomous interact_start + model-generated says + interact_leave (offline host log)",
             "verify persona memory persisted locally and never sent to host",
-            "(pending stack) run-host.ts --convex for the live AI-Town e2e"
+            "bring up the self-hosted Convex/ollama stack; mark a:1 external; run-host.ts --convex",
+            "LIVE: real Claude (Lucky) <-> builtin gemma3 agent (Pete) in conversation c:242 (DB proof)"
           ],
           "depends_on": ["M0", "agent-bridge F10.2"]
         }

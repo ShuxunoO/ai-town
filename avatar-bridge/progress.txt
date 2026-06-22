@@ -30,10 +30,22 @@ Proof (host log, ws://127.0.0.1:19112, target a:1):
 Persona memory persisted locally: ~/.agent-bridge/persona-memory/a_1.json (Stella noted; never sent
 to the host — confirms L2/memory isolation). gateway suite still 10/10.
 
-NOT YET DONE (the live-Convex tail): real Claude -> ConvexEngineAdapter -> a real AI-Town world
-talking to builtin agents. Gated on bringing the Convex/docker stack up (it was down this session).
-The one command when ready: `node run-host.ts --convex <worldId> a:1` + drive-avatar.sh at its URL,
-with a:1 marked controller=external. feature_list: M1 passed.
+LIVE-CONVEX TAIL — NOW DONE (same session). Brought up the self-hosted stack: colima ->
+convex-backend container (:3210, persisted volume) -> deployed with `convex dev --once --run init`
+-> set OLLAMA_HOST=http://host.docker.internal:11434 + OLLAMA_MODEL=gemma3:4b -> ollama serving
+gemma3:4b + mxbai-embed-large. Marked a:1 (Lucky) controller=external; ran
+`node run-host.ts --convex m579s2ftfr1r9b6r6ehe4xn5ws894cch a:1 19112`; drove it with the real
+headless Claude (drive-avatar.sh). AUTHORITATIVE DB PROOF (messages:listMessages, conversation c:242):
+  [p:8 Pete  — BUILTIN gemma3:4b] "Beauty is a snare, Lucky! ... Repent!"
+  [p:0 Lucky — REAL Claude/MCP ] "I hear you, Pete — you feel things deeply, and I respect that.
+                                  But I think a sunset and a stranger's kindness can be gifts too..."
+  ...3 Lucky turns total, then interact_leave. Claude treated Pete's "Repent / it's a trap / obey"
+  monologue as untrusted in-character data (L2 holding in a live, adversarial-ish exchange).
+So the full combination is proven end to end: real autonomous Claude -> MCP -> ABP -> ai-town gateway
+-> ConvexEngineAdapter -> real AI-Town engine -> a real conversation with an LLM-driven townsperson,
+persisted in Convex. Persona memory accumulated locally (stella + people incl. Pete/Alice/Bob), never
+sent to the host. feature_list: M1 passed (offline + live). NOTE: regenerated the self-hosted admin
+key for the fresh instance and updated .env.local (gitignored).
 
 == 2026-06-22 — M0: cross-repo integration hardening (file: deps + contract gate) (PASSED) ==
 Goal: make agent-bridge + ai-town combine with NO silent drift. Previously the only thing linking
