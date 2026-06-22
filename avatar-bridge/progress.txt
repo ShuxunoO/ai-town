@@ -7,6 +7,34 @@ contain NO AI-Town code. This repo consumes those SDKs via pinned file: deps
 (gateway/node_modules/@agent-bridge/{host,client,validator} -> agent-bridge/packages/*, installed by
 gateway/init.sh) and pins them with a cross-repo contract (abp-contract.json + check-contract.ts).
 
+== 2026-06-22 — M1: real autonomous Claude drives an AI-Town avatar over MCP (PASSED; live-Convex tail pending) ==
+Headline: a REAL, autonomous Claude — not the scripted run-e2e brain, not a human clicking tools —
+drove an AI-Town avatar through the real gateway, generating its own dialogue.
+
+New here:
+- run-host.ts: starts the gateway with NO brain attached (the brain is now an external real agent).
+  --mock = offline (src/mockWorld.ts, a scripted builtin peer "Stella") exercising the REAL
+  gateway.ts + mapping.ts + EngineAdapter seam with no Convex; --convex = the live ConvexEngineAdapter
+  path (ready for when the stack is up). Prints the abp_link line for the driver.
+- src/mockWorld.ts: MockWorldEngine — Stella greets, the avatar replies, up to N exchanges, then the
+  avatar leaves. Only Stella is scripted; the avatar's lines are the model's.
+
+Driver: agent-bridge's packages/mcp/examples/drive-avatar.sh (real headless `claude -p`, restricted
+to the six abp_* tools + locked persona, budget-capped).
+
+Proof (host log, ws://127.0.0.1:19112, target a:1):
+  -> avatar interact_start s:1
+  -> avatar say: "...a village built entirely on stilts over a misty lake — the houses swayed when
+     you walked!..."   (x3, each reacting to Stella — model-generated, not scripted)
+  -> avatar interact_leave (c1) — conversation ended
+Persona memory persisted locally: ~/.agent-bridge/persona-memory/a_1.json (Stella noted; never sent
+to the host — confirms L2/memory isolation). gateway suite still 10/10.
+
+NOT YET DONE (the live-Convex tail): real Claude -> ConvexEngineAdapter -> a real AI-Town world
+talking to builtin agents. Gated on bringing the Convex/docker stack up (it was down this session).
+The one command when ready: `node run-host.ts --convex <worldId> a:1` + drive-avatar.sh at its URL,
+with a:1 marked controller=external. feature_list: M1 passed.
+
 == 2026-06-22 — M0: cross-repo integration hardening (file: deps + contract gate) (PASSED) ==
 Goal: make agent-bridge + ai-town combine with NO silent drift. Previously the only thing linking
 them was a bare symlink (node_modules/@agent-bridge -> agent-bridge/node_modules/@agent-bridge) with

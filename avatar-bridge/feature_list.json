@@ -124,6 +124,23 @@
             "prove the gate fires on hash/abp_core/version drift"
           ],
           "depends_on": ["F7.2b", "agent-bridge F10.1"]
+        },
+        {
+          "id": "M1",
+          "title": "Real autonomous Claude drives an AI-Town avatar over MCP (gateway+mock; live-Convex tail pending)",
+          "status": "passed",
+          "priority": "high",
+          "verification": "e2e",
+          "evidence": "run-host.ts starts the gateway with NO brain attached (unlike run-e2e.ts's scripted daemon) so a real external agent drives it. --mock uses src/mockWorld.ts (a scripted builtin peer 'Stella') exercising the REAL gateway.ts + mapping.ts + EngineAdapter seam without a Convex stack; --convex uses ConvexEngineAdapter (ready for the live stack). Proof (real headless Claude via agent-bridge drive-avatar.sh -> ws://127.0.0.1:19112, target a:1): host log shows the avatar autonomously interact_start s:1, then THREE model-generated, context-reactive says ('a village built entirely on stilts over a misty lake - the houses swayed when you walked!'), then interact_leave c1 - all through the real abp.social/1 mapping. Persona memory persisted locally at ~/.agent-bridge/persona-memory/a_1.json (Stella noted; never sent to host). gateway suite still 10/10. NOT YET DONE: the live-Convex e2e (real Claude -> ConvexEngineAdapter -> a real AI-Town world talking to builtin agents) - gated on bringing the Convex/docker stack up; run-host.ts --convex is the one command for it.",
+          "steps": [
+            "run-host.ts: gateway listener with no scripted brain (mock + convex modes)",
+            "src/mockWorld.ts: builtin peer 'Stella' driving the real gateway/mapping offline",
+            "drive a real headless Claude (agent-bridge drive-avatar.sh) against it",
+            "verify autonomous interact_start + model-generated says + interact_leave in the host log",
+            "verify persona memory persisted locally and never sent to host",
+            "(pending stack) run-host.ts --convex for the live AI-Town e2e"
+          ],
+          "depends_on": ["M0", "agent-bridge F10.2"]
         }
       ]
     }
