@@ -192,16 +192,16 @@
         },
         {
           "id": "M5",
-          "title": "Connection invites wired into the gateway (host-adapter level; React button is optional sugar)",
+          "title": "Connection invites end to end — gateway mint + [Connect] button",
           "status": "passed",
           "priority": "high",
           "verification": "e2e",
-          "evidence": "Gateway (src/gateway.ts) gained GatewayOptions.inviteSecret + requireInvite and a mintInvite(roleId,{url,ttlMs?,caps?}) method; with requireInvite the drivable roles are advertised claim_required so connection is GATED on a credential. run-host.ts: --require-invite mints + prints a pasteable invite for the target at startup ('the Connection action'), in both --mock and --convex; ABP_INVITE_SECRET keeps the signing secret stable. AI-Town core untouched — all pairing/verification is in agent-bridge (F12.1/F12.2), fully decoupled. e2e (gateway test/invite.test.ts, real client<->gateway over wss) 14/14: mint -> parseInvite -> abp_link/pair binds a:1; binding WITHOUT an invite is rejected; open mode (no require-invite) still binds (regression). Smoke: run-host --mock --require-invite printed a real abp1.<...> token (url/role/profile/exp/jti). The in-game React [Connect] button is a thin future wrapper over gw.mintInvite (the Convex/sidecar bridge for it is the only remaining frontend piece).",
+          "evidence": "Gateway (src/gateway.ts): GatewayOptions.inviteSecret + requireInvite + mintInvite(roleId,{url,ttlMs?,caps?}); with requireInvite drivable roles are advertised claim_required so connection is GATED on a credential. run-host.ts --require-invite mints + prints a pasteable invite AND serves an HTTP mint endpoint (src/mintServer.ts: GET /mint?role= -> {token}, CORS; ABP_MINT_PORT, default wsPort+1). UI: src/components/ConnectButton.tsx — a [Connect] button (wired into Game.tsx) that fetches the gateway mint endpoint (VITE_ABP_MINT_URL) and shows the copyable token; the frontend contains NO signing logic (all in agent-bridge, decoupled). Verified: gateway e2e 14/14 (mint->parseInvite->pair binds; no-invite rejected; open regression); curl the live mint endpoint -> {token,role,url}, token parseInvite-decodes (url/role), OPTIONS preflight 204; C4 live (real Claude joined via a token and acted freely); frontend `tsc --noEmit` 0 errors (also excluded the avatar-bridge sidecar from the root tsconfig so `npm run build` is clean again). Full flow: click [Connect] -> token -> send to a local agent -> abp_link({invite}) -> drives.",
           "steps": [
             "gateway: inviteSecret + requireInvite (roles claim_required) + mintInvite (wraps @agent-bridge/host)",
-            "run-host.ts: --require-invite mints + prints the connection invite (mock + convex)",
-            "e2e (gateway): mint -> abp_link({invite}) binds; no invite -> rejected; open mode regression",
-            "(optional, later) React [Connect] button -> Convex/sidecar -> gw.mintInvite"
+            "run-host.ts: --require-invite mints + prints + serves the HTTP mint endpoint (mintServer.ts)",
+            "frontend: ConnectButton.tsx fetches the mint endpoint, shows the copyable token; wired into Game.tsx",
+            "e2e (gateway 14/14) + curl mint endpoint + token decodes + tsc 0 errors + C4 live drive"
           ],
           "depends_on": ["M1", "agent-bridge F12.2"]
         }

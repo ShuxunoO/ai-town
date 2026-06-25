@@ -23,6 +23,16 @@
 import { randomBytes } from "node:crypto";
 import { Gateway } from "./src/gateway.ts";
 import { MockWorldEngine } from "./src/mockWorld.ts";
+import { startMintServer } from "./src/mintServer.ts";
+
+/** When gating on invites, also serve the HTTP mint endpoint a UI [Connect] button fetches. */
+function maybeStartMintServer(gw: Gateway, wsPort: number) {
+  if (!requireInvite) return undefined;
+  const mintPort = Number(process.env.ABP_MINT_PORT ?? wsPort + 1);
+  const srv = startMintServer(gw, { port: mintPort, wsUrl: `ws://127.0.0.1:${wsPort}` });
+  console.log(`[host] mint endpoint (for the [Connect] button): http://127.0.0.1:${mintPort}/mint?role=<id>`);
+  return srv;
+}
 
 process.on("unhandledRejection", (e) => console.error("[unhandledRejection]", e));
 process.on("uncaughtException", (e) => console.error("[uncaughtException]", e));
@@ -60,6 +70,7 @@ if (mode === "mock") {
   const boundPort = await gw.listen(port);
   announce(boundPort, avatar.id, " (mock world — builtin peer: Stella)");
   if (requireInvite) printInvite(gw, boundPort, avatar.id);
+  const mintSrv = maybeStartMintServer(gw, boundPort);
   engine.start();
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -67,6 +78,7 @@ if (mode === "mock") {
   const start = Date.now();
   while (!engine.done && Date.now() - start < deadline) await sleep(200);
   console.log(engine.done ? "[host] conversation complete — shutting down." : "[host] timeout — shutting down.");
+  mintSrv?.close();
   gw.close();
   process.exit(0);
 } else {
@@ -97,9 +109,11 @@ if (mode === "mock") {
   announce(boundPort, target, ` (live Convex world ${worldId} @ ${convexUrl})`);
   console.log(`[host] ensure ${target} is controller=external (setAgentController). Ctrl-C to stop.`);
   if (requireInvite) printInvite(gw, boundPort, target);
+  const mintSrv = maybeStartMintServer(gw, boundPort);
 
   const shutdown = async () => {
     clearInterval(hb);
+    mintSrv?.close();
     gw.close();
     await engine.close?.().catch?.(() => {});
     await client.close().catch(() => {});

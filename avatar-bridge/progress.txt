@@ -24,8 +24,18 @@ abp1.<...> token for a:1; a REAL headless Claude given ONLY that token (no url/t
 abp_link({invite}), connected to the GATED gateway, bound "Lucky", and chatted freely with Stella
 (interact_start + 3 model-generated lines + interact_leave) — host log confirms the full drive; the
 claim_required role refuses to bind without the invite. The whole "send a link -> someone else's
-agent joins and acts freely" vision is proven end to end. Only the optional in-game React [Connect]
-button (thin wrapper over gw.mintInvite via a Convex/sidecar bridge) remains.
+agent joins and acts freely" vision is proven end to end.
+
+C5 — the [Connect] BUTTON (same day). gateway/src/mintServer.ts: a tiny HTTP endpoint
+(GET /mint?role= -> {token}, CORS) served by run-host.ts --require-invite on ABP_MINT_PORT
+(default wsPort+1). Frontend: src/components/ConnectButton.tsx — a 🔗 Connect button (wired into
+Game.tsx next to Locate) that fetches the gateway mint endpoint (VITE_ABP_MINT_URL) and shows the
+copyable credential; the frontend has NO signing logic (all in agent-bridge — decoupled). Verified:
+curl the live endpoint -> {token,role,url}, token parseInvite-decodes, OPTIONS preflight 204;
+frontend tsc --noEmit 0 errors. Also fixed a pre-existing build break: the root tsconfig included
+the avatar-bridge sidecar (which uses @agent-bridge file: deps + .ts-extension imports it can't
+resolve) -> added "avatar-bridge" to tsconfig exclude so `npm run build` is clean again. Remaining
+(optional polish): a full in-browser visual pass of the button (gstack /browse). feature_list: M5 passed.
 
 == 2026-06-23 — M5 (planned): connection invites — one-link onboarding ==
 Goal: a [Connect] button on a drivable avatar mints a single pasteable credential; send it to someone

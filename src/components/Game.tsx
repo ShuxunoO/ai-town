@@ -6,6 +6,7 @@ import { Stage } from '@pixi/react';
 import { ConvexProvider, useConvex, useQuery } from 'convex/react';
 import PlayerDetails from './PlayerDetails.tsx';
 import { AvatarControls } from './PixiGame.tsx';
+import ConnectButton from './ConnectButton.tsx';
 import { api } from '../../convex/_generated/api';
 import { useWorldHeartbeat } from '../hooks/useWorldHeartbeat.ts';
 import { useHistoricalTime } from '../hooks/useHistoricalTime.ts';
@@ -75,6 +76,8 @@ https://github.com/michalochman/react-pixi-fiber/issues/145#issuecomment-5315492
           >
             📍 Locate
           </button>
+          {/* Connect: mint a credential to let a local AI agent drive a character (M5 / connection invites). */}
+          <ConnectButton />
         </div>
         {/* Right column area */}
         <div
