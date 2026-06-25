@@ -7,6 +7,18 @@ contain NO AI-Town code. This repo consumes those SDKs via pinned file: deps
 (gateway/node_modules/@agent-bridge/{host,client,validator} -> agent-bridge/packages/*, installed by
 gateway/init.sh) and pins them with a cross-repo contract (abp-contract.json + check-contract.ts).
 
+== 2026-06-23 — M5 (planned): connection invites — one-link onboarding ==
+Goal: a [Connect] button on a drivable avatar mints a single pasteable credential; send it to someone
+else's local Agent assistant; it pastes into abp_link({invite}) and is in, driving the avatar. The
+design + ALL the machinery live in agent-bridge (protocol-level, host-agnostic — docs/connection-
+invites.md, features F12.1/F12.2): a signed Invite token packaging {url, profile, role, exp, jti} that
+rides the EXISTING claim_required bind path (no wire change). AI-Town's part (this repo, M5) is a THIN
+shell only: the gateway exposes mintInvite(roleId) (wrapping @agent-bridge/host) and plugs in
+inviteClaimVerifier as its bind callback; the frontend gets a [Connect] button + a Convex action that
+returns the copyable token. No pairing/verification logic in ai-town — fully decoupled, so any ABP
+world reuses it. Combined with "mark agent external", this is the full "someone else's agent joins my
+town" flow. Planning only — no code changed. feature_list: M5 (todo, depends on agent-bridge F12.2).
+
 == 2026-06-23 — M4 (planned): heavy infrastructure written into the dev plan ==
 The three deferred heavy items are now a design-of-record: ~/Agents/agent-bridge/ROADMAP.md
 (H1 scale, H2 7x24 autopilot, H3 OS isolation) — each with goal/approach/verification/deps + a

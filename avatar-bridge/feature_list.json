@@ -189,6 +189,20 @@
             "H3: confirm avatar-authored text stays untrusted regardless of client sandboxing"
           ],
           "depends_on": ["M3", "agent-bridge H1"]
+        },
+        {
+          "id": "M5",
+          "title": "Connection invite UI — a [Connect] button that mints a one-link credential (thin shell over agent-bridge)",
+          "status": "todo",
+          "priority": "high",
+          "verification": "e2e",
+          "notes": "Design + protocol live in agent-bridge/docs/connection-invites.md (F12.1/F12.2). This is the AI-Town-side THIN shell only: a [Connect] button on a drivable avatar -> a Convex action that calls the gateway's host.mintInvite(roleId) and returns the pasteable token (display + copy). Send the token to a local Agent assistant; it pastes into abp_link({invite}) and is in. AI-Town carries NO pairing/verification logic — all of that is in agent-bridge (decoupled, so any ABP world reuses it). The gateway plugs in inviteClaimVerifier as its bind callback. Marking an agent external + the invite together = the full 'someone else's agent joins my town' flow. Verify e2e: click Connect -> token -> remote/local Claude redeems -> drives the avatar.",
+          "steps": [
+            "gateway: expose mintInvite(roleId) (wraps @agent-bridge/host) + plug inviteClaimVerifier into AbpHost bind",
+            "Convex action + a [Connect] button on a drivable avatar that returns/show the token (copyable)",
+            "e2e: Connect -> token -> abp_link({invite}) from a separate agent -> drives in the live world"
+          ],
+          "depends_on": ["M1", "agent-bridge F12.2"]
         }
       ]
     }
