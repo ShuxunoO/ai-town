@@ -7,6 +7,7 @@ import { ConvexProvider, useConvex, useQuery } from 'convex/react';
 import PlayerDetails from './PlayerDetails.tsx';
 import { AvatarControls } from './PixiGame.tsx';
 import ConnectButton from './ConnectButton.tsx';
+import ErrorBoundary from './ErrorBoundary.tsx';
 import { api } from '../../convex/_generated/api';
 import { useWorldHeartbeat } from '../hooks/useWorldHeartbeat.ts';
 import { useHistoricalTime } from '../hooks/useHistoricalTime.ts';
@@ -50,22 +51,26 @@ export default function Game() {
         <div className="relative overflow-hidden bg-brown-900" ref={gameWrapperRef}>
           <div className="absolute inset-0">
             <div className="container">
-              <Stage width={width} height={height} options={{ backgroundColor: 0x7ab5ff }}>
-                {/* Re-propagate context because contexts are not shared between renderers.
+              {/* If the Pixi renderer fails (e.g. no WebGL), show a fallback instead of blanking
+                  the whole app — the side panel + Locate/Connect buttons keep working. */}
+              <ErrorBoundary>
+                <Stage width={width} height={height} options={{ backgroundColor: 0x7ab5ff }}>
+                  {/* Re-propagate context because contexts are not shared between renderers.
 https://github.com/michalochman/react-pixi-fiber/issues/145#issuecomment-531549215 */}
-                <ConvexProvider client={convex}>
-                  <PixiGame
-                    game={game}
-                    worldId={worldId}
-                    engineId={engineId}
-                    width={width}
-                    height={height}
-                    historicalTime={historicalTime}
-                    setSelectedElement={setSelectedElement}
-                    controlsRef={controlsRef}
-                  />
-                </ConvexProvider>
-              </Stage>
+                  <ConvexProvider client={convex}>
+                    <PixiGame
+                      game={game}
+                      worldId={worldId}
+                      engineId={engineId}
+                      width={width}
+                      height={height}
+                      historicalTime={historicalTime}
+                      setSelectedElement={setSelectedElement}
+                      controlsRef={controlsRef}
+                    />
+                  </ConvexProvider>
+                </Stage>
+              </ErrorBoundary>
             </div>
           </div>
           {/* Locate-me: recenter the camera on your character (U1). Use arrow keys / WASD to move (U2). */}

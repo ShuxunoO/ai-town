@@ -34,8 +34,16 @@ copyable credential; the frontend has NO signing logic (all in agent-bridge — 
 curl the live endpoint -> {token,role,url}, token parseInvite-decodes, OPTIONS preflight 204;
 frontend tsc --noEmit 0 errors. Also fixed a pre-existing build break: the root tsconfig included
 the avatar-bridge sidecar (which uses @agent-bridge file: deps + .ts-extension imports it can't
-resolve) -> added "avatar-bridge" to tsconfig exclude so `npm run build` is clean again. Remaining
-(optional polish): a full in-browser visual pass of the button (gstack /browse). feature_list: M5 passed.
+resolve) -> added "avatar-bridge" to tsconfig exclude so `npm run build` is clean again.
+feature_list: M5 passed.
+
+VISUAL TEST (gstack /browse, headed Chrome with WebGL): app renders; the 🔗 Connect button is present;
+clicking it pops the panel and AUTO-MINTS a real abp1.<...> token (233 chars) for role a:1; changing
+Role to a:3 + Generate decodes to role=a:3/url/unexpired; Copy flips to "Copied!". All PASS.
+Side finding + fix: headless Chromium has no WebGL, so the Pixi <Stage> threw and (with no React error
+boundary) blanked the whole app. Added src/components/ErrorBoundary.tsx wrapping the Stage in Game.tsx
+-> verified headless now keeps #root populated (7954B) with the Locate/Connect buttons + a fallback
+message instead of a blank page. tsc 0 errors.
 
 == 2026-06-23 — M5 (planned): connection invites — one-link onboarding ==
 Goal: a [Connect] button on a drivable avatar mints a single pasteable credential; send it to someone
