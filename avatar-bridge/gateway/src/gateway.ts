@@ -14,6 +14,10 @@ export type GatewayOptions = {
   engine: EngineAdapter;
   /** Override the World Profile document (default: the bundled abp.social/1). */
   profileDocument?: JSONSchema;
+  /** Secret for minting/verifying connection invites (§4.2.1). Enables `mintInvite`. */
+  inviteSecret?: string;
+  /** Gate connection on a credential: mark drivable roles `claim_required` (needs `inviteSecret`). */
+  requireInvite?: boolean;
 };
 
 export class Gateway {
@@ -27,9 +31,14 @@ export class Gateway {
   constructor(opts: GatewayOptions) {
     this.#engine = opts.engine;
     const document = opts.profileDocument ?? (loadBundledProfile("social/1.json") as JSONSchema);
+    const requireInvite = !!opts.requireInvite;
     this.#host = new AbpHost({
       profile: { id: "abp.social", version: "1", document },
-      roles: () => opts.engine.roles(),
+      // When gating on a credential, advertise drivable roles as claim_required so an avatar can only
+      // bind with a valid invite. Otherwise they stay open (the dev default).
+      roles: () =>
+        opts.engine.roles().map((r) => ({ ...r, bind_policy: requireInvite ? ("claim_required" as const) : ("open" as const) })),
+      inviteSecret: opts.inviteSecret,
       onAction: (s, a) => this.#onAction(s.roleId, a.kind, a.data),
       // When a role binds (or resumes), flush any request that arrived before it connected.
       // Deferred a tick so the client has finished pairing and attached its event loop before
@@ -42,6 +51,11 @@ export class Gateway {
   /** Start the ABP server (WSS). Resolves with the bound port. */
   listen(port = 0, host = "127.0.0.1"): Promise<number> {
     return this.#host.listen(port, host);
+  }
+
+  /** Mint a pasteable connection invite for a drivable role (§4.2.1). Needs `inviteSecret`. */
+  mintInvite(roleId: string, opts: { url: string; ttlMs?: number; caps?: string[] }): string {
+    return this.#host.mintInvite(roleId, opts);
   }
   close(): void {
     this.#host.close();

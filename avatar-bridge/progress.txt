@@ -7,6 +7,19 @@ contain NO AI-Town code. This repo consumes those SDKs via pinned file: deps
 (gateway/node_modules/@agent-bridge/{host,client,validator} -> agent-bridge/packages/*, installed by
 gateway/init.sh) and pins them with a cross-repo contract (abp-contract.json + check-contract.ts).
 
+== 2026-06-23 — M5: connection invites wired into the gateway (C3) (PASSED) ==
+The "Connection" capability, at the host-adapter level (ai-town core untouched; all invite logic is
+in agent-bridge F12.1/F12.2 — decoupled). src/gateway.ts: GatewayOptions.inviteSecret + requireInvite
++ a mintInvite(roleId,{url,ttlMs?,caps?}) method; with requireInvite the drivable roles are advertised
+claim_required (connection is gated on a credential). run-host.ts: --require-invite mints + PRINTS a
+pasteable invite for the target at startup — in both --mock and --convex (ABP_INVITE_SECRET keeps the
+signing secret stable). e2e (gateway test/invite.test.ts, real client<->gateway over wss) 14/14:
+mint -> parseInvite -> pair binds a:1; binding WITHOUT an invite is rejected; open mode still binds
+(regression). Smoke: run-host --mock --require-invite printed a real abp1.<...> token. The flow is now:
+run the gateway with --require-invite -> it prints a token -> send it to an agent -> the agent runs
+abp_link({invite}) -> bound -> acts freely (M1/M2). Remaining: C4 live drive via the token + the
+optional in-game React [Connect] button. feature_list: M5 passed.
+
 == 2026-06-23 — M5 (planned): connection invites — one-link onboarding ==
 Goal: a [Connect] button on a drivable avatar mints a single pasteable credential; send it to someone
 else's local Agent assistant; it pastes into abp_link({invite}) and is in, driving the avatar. The

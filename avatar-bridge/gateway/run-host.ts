@@ -12,10 +12,15 @@
  * Usage:
  *   node run-host.ts --mock [port=19112] [seconds=120]
  *   node run-host.ts --convex <worldId> [roleId=a:1] [port=19112]   (CONVEX_URL defaults to self-hosted)
+ *   add --require-invite to gate connection on a credential: drivable roles become claim_required and
+ *   the host MINTS a pasteable invite for the target — send it to an agent, which runs
+ *   abp_link({invite}). Set ABP_INVITE_SECRET to keep the signing secret stable across runs.
  *
  * Prints the line to give the avatar driver, e.g.:
- *   abp_link { "url": "ws://127.0.0.1:19112", "target": "a:1" }
+ *   abp_link { "url": "ws://127.0.0.1:19112", "target": "a:1" }   (open mode)
+ *   abp_link { "invite": "abp1...." }                              (--require-invite mode)
  */
+import { randomBytes } from "node:crypto";
 import { Gateway } from "./src/gateway.ts";
 import { MockWorldEngine } from "./src/mockWorld.ts";
 
@@ -24,12 +29,26 @@ process.on("uncaughtException", (e) => console.error("[uncaughtException]", e));
 
 const args = process.argv.slice(2);
 const mode = args.includes("--convex") ? "convex" : "mock";
+const requireInvite = args.includes("--require-invite");
+const inviteSecret = requireInvite ? process.env.ABP_INVITE_SECRET ?? randomBytes(24).toString("base64url") : undefined;
 const positional = args.filter((a) => !a.startsWith("--"));
 
 function announce(port: number, target: string, extra = "") {
   console.log(`[host] gateway listening on ws://127.0.0.1:${port}${extra}`);
-  console.log(`[host] drive it from an avatar agent with:`);
-  console.log(`         abp_link { "url": "ws://127.0.0.1:${port}", "target": "${target}" }`);
+  if (requireInvite) {
+    console.log(`[host] connection requires an invite (roles are claim_required).`);
+  } else {
+    console.log(`[host] drive it from an avatar agent with:`);
+    console.log(`         abp_link { "url": "ws://127.0.0.1:${port}", "target": "${target}" }`);
+  }
+}
+
+/** The "Connection" action: mint a one-link credential for `target` and print it. */
+function printInvite(gw: Gateway, port: number, target: string) {
+  const token = gw.mintInvite(target, { url: `ws://127.0.0.1:${port}` });
+  console.log(`[host] === CONNECTION INVITE for ${target} (send to an agent; one paste = connect) ===`);
+  console.log(`         ${token}`);
+  console.log(`[host] the agent runs:  abp_link { "invite": "<the token above>" }`);
 }
 
 if (mode === "mock") {
@@ -37,9 +56,10 @@ if (mode === "mock") {
   const seconds = Number(positional[1] ?? 120);
   const avatar = { id: "a:1", display_name: "Lucky" };
   const engine = new MockWorldEngine({ avatar });
-  const gw = new Gateway({ engine });
+  const gw = new Gateway({ engine, inviteSecret, requireInvite });
   const boundPort = await gw.listen(port);
   announce(boundPort, avatar.id, " (mock world — builtin peer: Stella)");
+  if (requireInvite) printInvite(gw, boundPort, avatar.id);
   engine.start();
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -71,11 +91,12 @@ if (mode === "mock") {
   const hb = setInterval(beat, 15000);
 
   const engine = new ConvexEngineAdapter(client, worldId);
-  const gw = new Gateway({ engine });
+  const gw = new Gateway({ engine, inviteSecret, requireInvite });
   engine.start();
   const boundPort = await gw.listen(port);
   announce(boundPort, target, ` (live Convex world ${worldId} @ ${convexUrl})`);
   console.log(`[host] ensure ${target} is controller=external (setAgentController). Ctrl-C to stop.`);
+  if (requireInvite) printInvite(gw, boundPort, target);
 
   const shutdown = async () => {
     clearInterval(hb);
